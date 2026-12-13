@@ -41,6 +41,7 @@ namespace wumgr
         //public const Int32 MF_REMOVE = 0x1000;
 
         public const Int32 MYMENU_ABOUT = 1000;
+        public const Int32 MYMENU_SETTINGS = 1001;
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetSystemMenu(IntPtr hWnd, bool bRevert);
@@ -62,6 +63,7 @@ namespace wumgr
                         switch (msg.WParam.ToInt32())
                         {
                             case MYMENU_ABOUT: menuAbout_Click(null, null); return;
+                            case MYMENU_SETTINGS: ShowSettings(); return;
                         }
                     }
                     break;
@@ -309,13 +311,20 @@ namespace wumgr
             menuExit.Text = Translate.fmt("menu_exit"); 
             menuExit.Click += new System.EventHandler(menuExit_Click);
 
-            notifyIcon.ContextMenu.MenuItems.AddRange(new MenuItem[] { mToolsMenu, menuAbout, new MenuItem("-"), menuExit });
+            MenuItem menuSettings = new MenuItem();
+            menuSettings.Text = Translate.fmt("menu_settings");
+            menuSettings.Click += delegate { ShowSettings(); };
+
+            notifyIcon.ContextMenu.MenuItems.AddRange(new MenuItem[] { menuSettings, mToolsMenu, menuAbout, new MenuItem("-"), menuExit });
 
 
             IntPtr MenuHandle = GetSystemMenu(this.Handle, false); // Note: to restore default set true
             InsertMenu(MenuHandle, 5, MF_BYPOSITION | MF_SEPARATOR, 0, string.Empty); // <-- Add a menu seperator
-            InsertMenu(MenuHandle, 6, MF_BYPOSITION | MF_POPUP, (int)mToolsMenu.Handle, mToolsMenu.Text);
-            InsertMenu(MenuHandle, 7, MF_BYPOSITION, MYMENU_ABOUT, menuAbout.Text);
+            InsertMenu(MenuHandle, 6, MF_BYPOSITION, MYMENU_SETTINGS, menuSettings.Text);
+            InsertMenu(MenuHandle, 7, MF_BYPOSITION | MF_POPUP, (int)mToolsMenu.Handle, mToolsMenu.Text);
+            InsertMenu(MenuHandle, 8, MF_BYPOSITION, MYMENU_ABOUT, menuAbout.Text);
+
+            AddSettingsButton();
 
             // the scroll bar theme is lost when a control recreates its handle
             updateView.HandleCreated += (s, e) => Theme.SetScrollBars(updateView);
@@ -879,16 +888,6 @@ namespace wumgr
             wuauMenu.Click += new System.EventHandler(menuWuAu_Click);
             mToolsMenu.MenuItems.Add(wuauMenu);
 
-            MenuItem versionMenu = new MenuItem();
-            versionMenu.Text = Translate.fmt("menu_new_ver");
-            versionMenu.Checked = MiscFunc.parseInt(GetConfig("CheckNewVersion", "0")) != 0;
-            versionMenu.Click += delegate (object sender, EventArgs e) {
-                versionMenu.Checked = !versionMenu.Checked;
-                SetConfig("CheckNewVersion", versionMenu.Checked ? "1" : "0");
-                if (versionMenu.Checked)
-                    CheckNewVersion(true);
-            };
-            mToolsMenu.MenuItems.Add(versionMenu);
             mToolsMenu.MenuItems.Add(new MenuItem("-"));
 
             if (Directory.Exists(Program.GetToolsPath()))
@@ -1596,6 +1595,51 @@ namespace wumgr
 
         [DllImport("User32.dll")]
         public static extern Int32 SetForegroundWindow(int hWnd);
+
+        // the Startup group lives in the settings window; the Options tab gets a button in its place
+        private Button btnSettings = null;
+
+        private void AddSettingsButton()
+        {
+            btnSettings = new Button();
+            btnSettings.Text = Translate.fmt("btn_settings");
+            btnSettings.AutoSize = true;
+            btnSettings.Location = new Point(gbStartup.Left, gbStartup.Top + LogicalToDeviceUnits(6));
+            btnSettings.MinimumSize = new Size(gbStartup.Width, 0);
+            btnSettings.Click += delegate { ShowSettings(); };
+            tabOptions.Controls.Add(btnSettings);
+            gbStartup.Visible = false;
+        }
+
+        private SettingsForm mSettings = null;
+
+        public void ShowSettings()
+        {
+            if (mSettings != null)
+            {
+                mSettings.Activate();
+                return;
+            }
+            notifyIcon_BalloonTipClicked(null, null); // from the tray, show the main window first
+            using (mSettings = new SettingsForm(this, gbStartup))
+                mSettings.ShowDialog(this);
+            mSettings = null;
+        }
+
+        public string DarkModeText { get { return chkDark.Text; } }
+
+        public void SetDarkMode(bool dark)
+        {
+            chkDark.Checked = dark;
+            chkDark_Click(null, null);
+        }
+
+        public void SetCheckNewVersion(bool enable)
+        {
+            SetConfig("CheckNewVersion", enable ? "1" : "0");
+            if (enable)
+                CheckNewVersion(true);
+        }
 
         private void notifyIcon_BalloonTipClicked(object sender, EventArgs e)
         {

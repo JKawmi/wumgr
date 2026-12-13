@@ -22,6 +22,37 @@ Run WuMgr from scripts or Task Scheduler, without the window.
 3. [ ] Submit a manifest pointing at the release MSI to `microsoft/winget-pkgs`; later, let the release build open that pull request for every version
 4. [ ] Optional: code signing, against SmartScreen warnings for an unsigned exe (Azure Trusted Signing is the cheapest option)
 
+## Single-file release: only wumgr.exe
+
+Ship one `wumgr.exe` (about 400 KB) as the release asset instead of a zip. The update engine and Task Scheduler interop are already built into the exe.
+
+- [ ] `Translation.ini`: embed it as a resource; a `Translation.ini` next to the exe still wins, for translators
+- [ ] `wumgr.exe.config` holds two settings:
+  - `supportedRuntime` 4.8.1: not needed, the exe runs on the .NET Framework 4.8 built into Windows 10 1903+ and Windows 11. Consider targeting 4.8, because 4.8.1 is not on every Windows 10
+  - `DpiAwareness = PerMonitorV2`: the hard part. Without it the window is blurry or badly scaled on high-DPI screens and when moved between monitors. .NET Framework only reads it from the file. Options, best first:
+    1. Declare PerMonitorV2 in an embedded `app.manifest` and test scaling on 100/150/200% and across two monitors
+    2. Redirect the configuration (`AppDomain` `APP_CONFIG_FILE`) to a config written on first run
+- [ ] `LICENSE` and `CHANGELOG.md`: linked from the release page and the About box. The GPL wants the license to come with the program, so show it, or link to it, from About
+- [ ] Settings: `wumgr.ini` and the `Downloads` folder are created next to the exe. A lone exe in the Downloads folder would scatter files there; use `%LocalAppData%\WuMgr` when the exe folder is not a dedicated one (ties in with the installer plan)
+- [ ] Release: upload `wumgr.exe` plus a SHA-256 checksum. An unsigned exe gets more SmartScreen and browser warnings than a zip; code signing (installer plan, step 4) fixes that
+
+## Rust rewrite: decided against for now
+
+A rewrite would not make updates faster: searching, downloading and installing is done by the Windows Update service, and WuMgr only waits for it. The slow parts in WuMgr itself (settings file handling) are fixed.
+
+What it would bring:
+- Faster start (instant instead of about 0.3 to 0.5 s) and less memory (about 5 to 10 MB instead of 30 to 60 MB)
+- No .NET dependency, which does not matter on Windows 10 and 11 where .NET Framework 4.8 is built in
+- Memory safety, which C# already has
+
+What it would cost:
+- Rewriting about 9,600 lines, and every fix made so far
+- WinForms has no Rust equivalent: native Win32 through `windows-rs` (a lot of manual work for the update list with groups, dark mode, tray icon), or egui or Slint (do not look like Windows)
+- The Windows Update and Task Scheduler APIs are available in `windows-rs`, so the engine itself is doable
+- Fewer potential contributors; the current code is C#
+
+If it is ever done: start with the command-line mode as a separate Rust tool, and keep the window in C#.
+
 ## Features
 
 - [ ] System restore point before installing (optional setting)

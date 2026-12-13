@@ -4,7 +4,8 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 ### Added
-- Optional check for new versions (Tools menu, off by default)
+- Settings window (Settings button in the Options tab, or the title bar and tray menus) with the language, dark mode, the startup options and the new version check
+- Optional check for new versions, off by default
 
 ### Security
 - Manual install only installs files signed by Microsoft; update downloads often come over plain http, so a file swapped on the way was installed with administrator rights
