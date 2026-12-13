@@ -82,6 +82,11 @@
             this.chkDownload = new System.Windows.Forms.CheckBox();
             this.tabAU = new System.Windows.Forms.TabPage();
             this.label1 = new System.Windows.Forms.Label();
+            this.tabDefer = new System.Windows.Forms.TabPage();
+            this.lblDefer = new System.Windows.Forms.Label();
+            this.dlDefer = new wumgr.ComboBoxEx();
+            this.chkDeferDefs = new System.Windows.Forms.CheckBox();
+            this.lblDeferInfo = new System.Windows.Forms.Label();
             this.chkDrivers = new System.Windows.Forms.CheckBox();
             this.chkStore = new System.Windows.Forms.CheckBox();
             this.chkHideWU = new System.Windows.Forms.CheckBox();
@@ -106,6 +111,7 @@
             this.tabOptions.SuspendLayout();
             this.gbStartup.SuspendLayout();
             this.tabAU.SuspendLayout();
+            this.tabDefer.SuspendLayout();
             this.tableLayoutPanel1.SuspendLayout();
             this.SuspendLayout();
             // 
@@ -584,6 +590,7 @@
             | System.Windows.Forms.AnchorStyles.Right)));
             this.tabs.Controls.Add(this.tabOptions);
             this.tabs.Controls.Add(this.tabAU);
+            this.tabs.Controls.Add(this.tabDefer);
             this.tabs.Location = new System.Drawing.Point(3, 213);
             this.tabs.Name = "tabs";
             this.tabs.SelectedIndex = 0;
@@ -738,6 +745,57 @@
             this.tabAU.TabIndex = 1;
             this.tabAU.Text = "Auto Update";
             this.tabAU.UseVisualStyleBackColor = true;
+            // 
+            // tabDefer
+            // 
+            this.tabDefer.Controls.Add(this.lblDefer);
+            this.tabDefer.Controls.Add(this.dlDefer);
+            this.tabDefer.Controls.Add(this.chkDeferDefs);
+            this.tabDefer.Controls.Add(this.lblDeferInfo);
+            this.tabDefer.Location = new System.Drawing.Point(4, 22);
+            this.tabDefer.Name = "tabDefer";
+            this.tabDefer.Padding = new System.Windows.Forms.Padding(3);
+            this.tabDefer.Size = new System.Drawing.Size(174, 201);
+            this.tabDefer.TabIndex = 2;
+            this.tabDefer.Text = "Defer";
+            this.tabDefer.UseVisualStyleBackColor = true;
+            // 
+            // lblDefer
+            // 
+            this.lblDefer.AutoSize = true;
+            this.lblDefer.Location = new System.Drawing.Point(4, 6);
+            this.lblDefer.Name = "lblDefer";
+            this.lblDefer.Size = new System.Drawing.Size(113, 13);
+            this.lblDefer.TabIndex = 0;
+            this.lblDefer.Text = "Defer new updates by:";
+            // 
+            // dlDefer
+            // 
+            this.dlDefer.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.dlDefer.FormattingEnabled = true;
+            this.dlDefer.Location = new System.Drawing.Point(4, 22);
+            this.dlDefer.Name = "dlDefer";
+            this.dlDefer.Size = new System.Drawing.Size(164, 21);
+            this.dlDefer.TabIndex = 1;
+            this.dlDefer.SelectedIndexChanged += new System.EventHandler(this.dlDefer_SelectedIndexChanged);
+            // 
+            // chkDeferDefs
+            // 
+            this.chkDeferDefs.AutoSize = true;
+            this.chkDeferDefs.Location = new System.Drawing.Point(4, 49);
+            this.chkDeferDefs.Name = "chkDeferDefs";
+            this.chkDeferDefs.Size = new System.Drawing.Size(150, 17);
+            this.chkDeferDefs.TabIndex = 2;
+            this.chkDeferDefs.Text = "Don't defer definitions";
+            this.chkDeferDefs.UseVisualStyleBackColor = true;
+            this.chkDeferDefs.CheckedChanged += new System.EventHandler(this.chkDeferDefs_CheckedChanged);
+            // 
+            // lblDeferInfo
+            // 
+            this.lblDeferInfo.Location = new System.Drawing.Point(4, 72);
+            this.lblDeferInfo.Name = "lblDeferInfo";
+            this.lblDeferInfo.Size = new System.Drawing.Size(166, 125);
+            this.lblDeferInfo.TabIndex = 3;
             // 
             // label1
             // 
@@ -965,6 +1023,8 @@
             this.gbStartup.PerformLayout();
             this.tabAU.ResumeLayout(false);
             this.tabAU.PerformLayout();
+            this.tabDefer.ResumeLayout(false);
+            this.tabDefer.PerformLayout();
             this.tableLayoutPanel1.ResumeLayout(false);
             this.ResumeLayout(false);
 
@@ -1028,6 +1088,11 @@
         private System.Windows.Forms.RadioButton radDisable;
         private System.Windows.Forms.GroupBox gbStartup;
         private System.Windows.Forms.Label label1;
+        private System.Windows.Forms.TabPage tabDefer;
+        private System.Windows.Forms.Label lblDefer;
+        private ComboBoxEx dlDefer;
+        private System.Windows.Forms.CheckBox chkDeferDefs;
+        private System.Windows.Forms.Label lblDeferInfo;
         private System.Windows.Forms.TableLayoutPanel tableLayoutPanel3;
         private System.Windows.Forms.Button btnSearchOff;
         private System.Windows.Forms.TextBox txtFilter;

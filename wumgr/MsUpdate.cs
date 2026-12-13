@@ -41,6 +41,9 @@ namespace wumgr
                 Attributes |= update.IsUninstallable ? (int)UpdateAttr.Uninstallable : 0;
                 Attributes |= update.AutoSelectOnWebSites ? (int)UpdateAttr.AutoSelect : 0;
 
+                if (IsDefinitionUpdate(update.Categories))
+                    Attributes |= (int)UpdateAttr.Definition;
+
                 if (update.InstallationBehavior.Impact == InstallationImpact.iiRequiresExclusiveHandling)
                     Attributes |= (int)UpdateAttr.Exclusive;
 
@@ -123,6 +126,19 @@ namespace wumgr
             return product.Length == 0 ? classification  : (product + "; " + classification);
         }
 
+        // the "Definition Updates" classification, e.g. Microsoft Defender security intelligence; compared by id as the names are localized
+        private const string DefinitionUpdatesID = "e0789628-ce08-4437-be74-2495b842f43b";
+
+        static public bool IsDefinitionUpdate(ICategoryCollection cats)
+        {
+            foreach (ICategory cat in cats)
+            {
+                if (cat.Type.Equals("UpdateClassification") && cat.CategoryID.Equals(DefinitionUpdatesID, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
         public void Invalidate() { Entry = null; }
 
         public IUpdate GetUpdate()
@@ -169,7 +185,8 @@ namespace wumgr
             Uninstallable = 0x0020,
             Exclusive = 0x0040,
             Reboot = 0x0080,
-            AutoSelect = 0x0100
+            AutoSelect = 0x0100,
+            Definition = 0x0200
         }
         public int Attributes = 0;
         public int ResultCode = 0;

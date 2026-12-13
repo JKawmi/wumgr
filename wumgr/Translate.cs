@@ -131,6 +131,15 @@ namespace wumgr
             mStrings.Add("lbl_drv", "Include Drivers");
             mStrings.Add("msg_disable_au", "For the new configuration to fully take effect a reboot is required.");
             mStrings.Add("lbl_all", "Select All");
+            mStrings.Add("lbl_defer_tab", "Defer");
+            mStrings.Add("lbl_defer", "Defer new updates by:");
+            mStrings.Add("lbl_defer_off", "Don't defer");
+            mStrings.Add("lbl_defer_days", "{0} days");
+            mStrings.Add("lbl_defer_defs", "Don't defer definitions");
+            mStrings.Add("lbl_defer_info", "Updates released more recently are listed greyed out as deferred. Select All skips them and there is no notification for them, so problems with new updates can show up first. Check one to install it anyway.");
+            mStrings.Add("tip_defer", "How long after its release an update is held back");
+            mStrings.Add("tip_defer_defs", "Definition updates, like those for Microsoft Defender, are never deferred");
+            mStrings.Add("stat_deferred", "Deferred until {0}");
             mStrings.Add("lbl_copy", "Copy");
             mStrings.Add("lbl_copy_all", "Copy Log");
             mStrings.Add("lbl_group", "Group Updates");

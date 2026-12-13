@@ -245,6 +245,9 @@ namespace wumgr
             }
 
             chkOld.Checked = MiscFunc.parseInt(GetConfig("IncludeOld", "0")) != 0;
+            int deferIndex = Array.IndexOf(mDeferOptions, MiscFunc.parseInt(GetConfig("DeferDays", "0")));
+            dlDefer.SelectedIndex = deferIndex == -1 ? 0 : deferIndex;
+            chkDeferDefs.Checked = MiscFunc.parseInt(GetConfig("DeferDefinitions", "0")) == 0;
             string source = GetConfig("Source", "Windows Update");
 
             string Online = Program.GetArg("-online");
@@ -377,12 +380,14 @@ namespace wumgr
                     }
                 }
 
-                if (agent.mPendingUpdates.Count > 0)
+                // deferred updates are not announced until their deferral period is over
+                int newCount = agent.mPendingUpdates.Count(u => !IsDeferred(u));
+                if (newCount > 0)
                 {
                     if (LastBaloon < DateTime.Now.AddHours(-4))
                     {
                         LastBaloon = DateTime.Now;
-                        notifyIcon.ShowBalloonTip(int.MaxValue, Translate.fmt("cap_new_upd"), Translate.fmt("msg_new_upd", Program.mName, agent.mPendingUpdates.Count), ToolTipIcon.Info);
+                        notifyIcon.ShowBalloonTip(int.MaxValue, Translate.fmt("cap_new_upd"), Translate.fmt("msg_new_upd", Program.mName, newCount), ToolTipIcon.Info);
                     }
                 }
             }
@@ -711,7 +716,10 @@ namespace wumgr
                             State += ", " + Translate.fmt("stat_excl");
 
                         if ((Update.Attributes & (int)MsUpdate.UpdateAttr.Reboot) != 0)
-                            State += ", " + Translate.fmt("stat_reboot"); 
+                            State += ", " + Translate.fmt("stat_reboot");
+
+                        if (CurrentList == UpdateLists.PendingUpdates && IsDeferred(Update))
+                            State = Translate.fmt("stat_deferred", MiscFunc.showDate(DeferredUntil(Update))) + ", " + State;
                         break;
                 }
 
@@ -752,6 +760,9 @@ namespace wumgr
                         item.Font = new Font(item.Font.FontFamily, item.Font.Size, FontStyle.Strikeout);
                     else if (MiscFunc.parseInt(Program.IniReadValue(Update.KB, "Select", "0", INIPath)) != 0)
                         item.Checked = true;
+
+                    if (IsDeferred(Update))
+                        item.ForeColor = Theme.ListDimText;
                 }
                 else if (CurrentList == UpdateLists.InstaledUpdates)
                 {
@@ -1243,6 +1254,43 @@ namespace wumgr
             SetConfig("Download", chkDownload.Checked ? "1" : "0");
         }
 
+        private static readonly int[] mDeferOptions = { 0, 3, 7, 14, 30 };
+
+        private int DeferDays { get { return dlDefer.SelectedIndex > 0 ? mDeferOptions[dlDefer.SelectedIndex] : 0; } }
+
+        // a pending update released less than DeferDays ago, it is listed but not selected by Select All and not announced
+        private bool IsDeferred(MsUpdate Update)
+        {
+            if (DeferDays == 0 || Update.Date == DateTime.MinValue)
+                return false;
+            if ((Update.Attributes & (int)(MsUpdate.UpdateAttr.Installed | MsUpdate.UpdateAttr.Hidden)) != 0)
+                return false;
+            if (chkDeferDefs.Checked && (Update.Attributes & (int)MsUpdate.UpdateAttr.Definition) != 0)
+                return false;
+            return DeferredUntil(Update) > DateTime.Now;
+        }
+
+        private DateTime DeferredUntil(MsUpdate Update)
+        {
+            return Update.Date.Date.AddDays(DeferDays);
+        }
+
+        private void dlDefer_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (mSuspendUpdate)
+                return;
+            SetConfig("DeferDays", DeferDays.ToString());
+            LoadList();
+        }
+
+        private void chkDeferDefs_CheckedChanged(object sender, EventArgs e)
+        {
+            if (mSuspendUpdate)
+                return;
+            SetConfig("DeferDefinitions", chkDeferDefs.Checked ? "0" : "1");
+            LoadList();
+        }
+
         private void chkOld_CheckedChanged(object sender, EventArgs e)
         {
             SetConfig("IncludeOld", chkOld.Checked ? "1" : "0");
@@ -1596,6 +1644,16 @@ namespace wumgr
 
             tabAU.Text = Translate.fmt("lbl_au");
 
+            tabDefer.Text = Translate.fmt("lbl_defer_tab");
+            lblDefer.Text = Translate.fmt("lbl_defer");
+            dlDefer.Items.Clear();
+            foreach (int days in mDeferOptions)
+                dlDefer.Items.Add(days == 0 ? Translate.fmt("lbl_defer_off") : Translate.fmt("lbl_defer_days", days));
+            chkDeferDefs.Text = Translate.fmt("lbl_defer_defs");
+            lblDeferInfo.Text = Translate.fmt("lbl_defer_info");
+            toolTip.SetToolTip(dlDefer, Translate.fmt("tip_defer"));
+            toolTip.SetToolTip(chkDeferDefs, Translate.fmt("tip_defer_defs"));
+
             chkBlockMS.Text = Translate.fmt("lbl_block_ms");
             radDisable.Text = Translate.fmt("lbl_au_off");
             chkDisableAU.Text = Translate.fmt("lbl_au_dissable");
@@ -1696,6 +1754,11 @@ namespace wumgr
         bool checkChecks = false;
         bool ignoreChecks = false;
 
+        private bool IsDeferredItem(ListViewItem item)
+        {
+            return CurrentList == UpdateLists.PendingUpdates && item.Tag is MsUpdate && IsDeferred((MsUpdate)item.Tag);
+        }
+
         private void chkAll_CheckedChanged(object sender, EventArgs e)
         {
             if (ignoreChecks)
@@ -1703,8 +1766,9 @@ namespace wumgr
 
             ignoreChecks = true;
 
+            // deferred updates are only installed when checked one by one
             foreach (ListViewItem item in updateView.Items)
-                item.Checked = chkAll.Checked;
+                item.Checked = chkAll.Checked && !IsDeferredItem(item);
 
             ignoreChecks = false;
 
@@ -1718,9 +1782,10 @@ namespace wumgr
 
             ignoreChecks = true;
 
+            int selectable = updateView.Items.Cast<ListViewItem>().Count(item => !IsDeferredItem(item));
             if (updateView.CheckedItems.Count == 0)
                 chkAll.CheckState = CheckState.Unchecked;
-            else if (updateView.CheckedItems.Count == updateView.Items.Count)
+            else if (updateView.CheckedItems.Count >= selectable)
                 chkAll.CheckState = CheckState.Checked;
             else
                 chkAll.CheckState = CheckState.Indeterminate;
