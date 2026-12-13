@@ -21,6 +21,7 @@ namespace wumgr
         private bool Canceled = false;
         private bool RebootRequired = false;
         private int ErrorCount = 0;
+        private List<MsUpdate> mSucceededUpdates = new List<MsUpdate>();
         private bool DoInstall = true;
 
         public UpdateInstaller()
@@ -31,6 +32,7 @@ namespace wumgr
         private void Reset()
         {
             ErrorCount = 0;
+            mSucceededUpdates = new List<MsUpdate>();
             RebootRequired = false;
             Canceled = false;
             mCurrentTask = 0;
@@ -94,6 +96,7 @@ namespace wumgr
             FinishedEventArgs args = new FinishedEventArgs(ErrorCount, RebootRequired);
             //args.AllFiles = mAllFiles;
             args.Updates = mUpdates;
+            args.SucceededUpdates = mSucceededUpdates;
             mAllFiles = null;
             mUpdates = null;
             Finished?.Invoke(this, args);
@@ -101,7 +104,9 @@ namespace wumgr
 
         private void OnFinished(bool success, bool reboot)
         {
-            if (!success)
+            if (success)
+                mSucceededUpdates.Add(mUpdates[mCurrentTask]);
+            else
                 ErrorCount++;
             if (reboot)
                 RebootRequired = true;
@@ -120,7 +125,14 @@ namespace wumgr
             bool ok = true;
             bool reboot = false;
 
-            foreach (string CurFile in Files)
+            // nothing was downloaded for this update (e.g. it has no download URLs), so it can not have been installed
+            if (Files == null || Files.Count == 0)
+            {
+                AppLog.Line("Error: No downloaded files to install");
+                ok = false;
+            }
+
+            foreach (string CurFile in Files ?? new List<string>())
             {
                 if (Canceled)
                     break;
@@ -179,7 +191,7 @@ namespace wumgr
                 catch (Exception e)
                 {
                     ok = false;
-                    Console.WriteLine("Error installing update: {0}", e.Message);
+                    AppLog.Line("Error installing update: {0}", e.Message);
                 }
             }
 
@@ -335,6 +347,8 @@ namespace wumgr
                 this.Reboot = Reboot;
             }
             public List<MsUpdate> Updates;
+            // updates whose (un)installation succeeded; failed and canceled ones are not in it
+            public List<MsUpdate> SucceededUpdates = new List<MsUpdate>();
             public int ErrorCount = 0;
             public bool Reboot = false;
             //public MultiValueDictionary<string, string> AllFiles;
