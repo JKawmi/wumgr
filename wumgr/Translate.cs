@@ -141,6 +141,10 @@ namespace wumgr
             mStrings.Add("tip_defer", "How long after its release an update is held back");
             mStrings.Add("tip_defer_defs", "Definition updates, like those for Microsoft Defender, are never deferred");
             mStrings.Add("stat_deferred", "Deferred until {0}");
+            mStrings.Add("menu_new_ver", "Notify about new versions");
+            mStrings.Add("msg_new_ver", "{0} version {1} is available");
+            mStrings.Add("msg_ver_current", "Version {0} is the latest version");
+            mStrings.Add("lbl_new_ver", "New version {0} available");
             mStrings.Add("lbl_copy", "Copy");
             mStrings.Add("lbl_copy_all", "Copy Log");
             mStrings.Add("lbl_group", "Group Updates");

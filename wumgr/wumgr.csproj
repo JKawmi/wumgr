@@ -108,6 +108,7 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="Translate.cs" />
+    <Compile Include="VersionCheck.cs" />
     <Compile Include="UpdateDownloader.cs" />
     <Compile Include="Common\WinConsole.cs" />
     <Compile Include="UpdateErrors.cs" />

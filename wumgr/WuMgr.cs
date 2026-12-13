@@ -357,6 +357,8 @@ namespace wumgr
 
         private void OnTimedEvent(Object source, EventArgs e)
         {
+            CheckNewVersion();
+
             bool updateNow = false;
             if (notifyIcon.Visible)
             { 
@@ -875,6 +877,17 @@ namespace wumgr
             wuauMenu.Checked = agent.TestWuAuServ();
             wuauMenu.Click += new System.EventHandler(menuWuAu_Click);
             mToolsMenu.MenuItems.Add(wuauMenu);
+
+            MenuItem versionMenu = new MenuItem();
+            versionMenu.Text = Translate.fmt("menu_new_ver");
+            versionMenu.Checked = MiscFunc.parseInt(GetConfig("CheckNewVersion", "0")) != 0;
+            versionMenu.Click += delegate (object sender, EventArgs e) {
+                versionMenu.Checked = !versionMenu.Checked;
+                SetConfig("CheckNewVersion", versionMenu.Checked ? "1" : "0");
+                if (versionMenu.Checked)
+                    CheckNewVersion(true);
+            };
+            mToolsMenu.MenuItems.Add(versionMenu);
             mToolsMenu.MenuItems.Add(new MenuItem("-"));
 
             if (Directory.Exists(Program.GetToolsPath()))
@@ -952,6 +965,42 @@ namespace wumgr
             About += "\r\n";
             About += "Icons from: https://icons8.com/";
             MessageBox.Show(About, Program.mName);
+        }
+
+        private DateTime mLastVersionCheck = DateTime.MinValue;
+        private Version mAnnouncedVersion = null;
+
+        // opt-in, asks GitHub for the latest release at startup and once a day
+        private async void CheckNewVersion(bool force = false)
+        {
+            // called from the timer, so the cheap time check comes before reading the setting
+            if (!force && mLastVersionCheck > DateTime.Now.AddDays(-1))
+                return;
+            mLastVersionCheck = DateTime.Now;
+            if (!force && MiscFunc.parseInt(GetConfig("CheckNewVersion", "0")) == 0)
+                return;
+
+            VersionCheck.Result latest = await VersionCheck.GetLatestAsync();
+            if (latest == null)
+                return;
+            if (!VersionCheck.IsNewer(latest.Version))
+            {
+                if (force)
+                    AppLog.Line(Translate.fmt("msg_ver_current", Program.mVersion));
+                return;
+            }
+
+            string version = latest.Version.ToString(2);
+            AppLog.Line(Translate.fmt("msg_new_ver", Program.mName, version) + ": " + latest.Url);
+            lblPatreon.Text = Translate.fmt("lbl_new_ver", version);
+            toolTip.SetToolTip(lblPatreon, latest.Url);
+
+            // announce each version only once per run
+            if (latest.Version.Equals(mAnnouncedVersion))
+                return;
+            mAnnouncedVersion = latest.Version;
+            if (notifyIcon.Visible)
+                notifyIcon.ShowBalloonTip(int.MaxValue, Program.mName, Translate.fmt("msg_new_ver", Program.mName, version), ToolTipIcon.Info);
         }
 
         private void menuWuAu_Click(object Sender, EventArgs e)
