@@ -14,6 +14,7 @@ namespace wumgr
 
         static public void Load(string lang = "")
         {
+            bool autoLang = lang == "";
             if (lang == "")
             {
                 // the user's display language, InstalledUICulture is the language Windows was installed with
@@ -183,6 +184,15 @@ namespace wumgr
                 foreach (string key in mStrings.Keys)
                     Program.IniWriteValue("en", key, mStrings[key], langINI);
                 return;
+            }
+
+            // without a language set in wumgr.ini, prefer a regional section like pt-BR or zh-CN over the plain language
+            if (autoLang)
+            {
+                string[] sections = Program.IniEnumSections(langINI);
+                string regional = CultureInfo.CurrentUICulture.Name;
+                if (sections.Any(s => s.Equals(regional, StringComparison.OrdinalIgnoreCase)))
+                    lang = regional;
             }
 
             if (lang != "en")

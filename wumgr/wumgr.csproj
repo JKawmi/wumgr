@@ -200,6 +200,9 @@
     <None Include="res\icons8-eye-32.png" />
     <None Include="res\icons8-invisible-32.png" />
     <Content Include="wu.ico" />
+    <Content Include="Translation.ini">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
   <ItemGroup>
     <BootstrapperPackage Include=".NETFramework,Version=v4.6">
