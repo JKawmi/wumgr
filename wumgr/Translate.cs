@@ -129,6 +129,8 @@ namespace wumgr
             mStrings.Add("lbl_drv", "Include Drivers");
             mStrings.Add("msg_disable_au", "For the new configuration to fully take effect a reboot is required.");
             mStrings.Add("lbl_all", "Select All");
+            mStrings.Add("lbl_copy", "Copy");
+            mStrings.Add("lbl_copy_all", "Copy Log");
             mStrings.Add("lbl_group", "Group Updates");
             mStrings.Add("lbl_dark", "Dark Mode");
             mStrings.Add("tip_dark", "Follows the Windows setting until it is changed here");

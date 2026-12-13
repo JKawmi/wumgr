@@ -130,6 +130,18 @@ namespace wumgr
                 logBox.AppendText(line + Environment.NewLine);
             logBox.ScrollToCaret();
 
+            ContextMenuStrip logMenu = new ContextMenuStrip();
+            ToolStripMenuItem logCopy = new ToolStripMenuItem(Translate.fmt("lbl_copy"), null, (s, e) => {
+                // the whole log when nothing is selected
+                string text = logBox.SelectionLength > 0 ? logBox.SelectedText : logBox.Text;
+                if (text.Length > 0)
+                    Clipboard.SetText(text);
+            });
+            logMenu.Items.Add(logCopy);
+            logMenu.Items.Add(Translate.fmt("lbl_all"), null, (s, e) => logBox.SelectAll());
+            logMenu.Opening += (s, e) => logCopy.Text = Translate.fmt(logBox.SelectionLength > 0 ? "lbl_copy" : "lbl_copy_all");
+            logBox.ContextMenuStrip = logMenu;
+
 
             agent = WuAgent.GetInstance();
             agent.Progress += OnProgress;
@@ -245,8 +257,8 @@ namespace wumgr
                 chkManual.Checked = true;
 
             try {
-                LastCheck = DateTime.Parse(GetConfig("LastCheck", ""));
-                AppLog.Line("Last Checked for updates: {0}", LastCheck.ToString(CultureInfo.CurrentUICulture.DateTimeFormat.ShortDatePattern));
+                LastCheck = MiscFunc.parseDate(GetConfig("LastCheck", "")).Value;
+                AppLog.Line("Last Checked for updates: {0}", MiscFunc.showDate(LastCheck));
             } catch {
                 LastCheck = DateTime.Now;
             }
@@ -386,6 +398,7 @@ namespace wumgr
         {
             // changed from hard coded value
             this.Width = LogicalToDeviceUnits(900);
+            LoadLayout();
         }
 
         private void SetButtonImages(int dpi)
@@ -439,6 +452,71 @@ namespace wumgr
             SetButtonImages(e.DeviceDpiNew);
         }
 
+        // window position in screen pixels, sizes in 96 DPI units so they fit any scaling
+        private void LoadLayout()
+        {
+            string[] bounds = GetConfig("WindowBounds", "").Split(',');
+            if (bounds.Length == 4)
+            {
+                Rectangle rect = new Rectangle(MiscFunc.parseInt(bounds[0]), MiscFunc.parseInt(bounds[1]),
+                    LogicalToDeviceUnits(MiscFunc.parseInt(bounds[2])), LogicalToDeviceUnits(MiscFunc.parseInt(bounds[3])));
+                // only restore it when it is still visible, e.g. a monitor may have been removed
+                if (rect.Width > 0 && rect.Height > 0 && Screen.AllScreens.Any(s => s.WorkingArea.IntersectsWith(rect)))
+                {
+                    this.StartPosition = FormStartPosition.Manual;
+                    this.Bounds = rect;
+                }
+            }
+            if (MiscFunc.parseInt(GetConfig("WindowMaximized", "0")) != 0)
+                this.WindowState = FormWindowState.Maximized;
+
+            string[] columns = GetConfig("Columns", "").Split('|');
+            if (columns.Length == updateView.Columns.Count)
+            {
+                for (int i = 0; i < columns.Length; i++)
+                {
+                    string[] col = columns[i].Split(':');
+                    if (col.Length != 2)
+                        return;
+                    int width = MiscFunc.parseInt(col[0]);
+                    if (width > 0)
+                        updateView.Columns[i].Width = LogicalToDeviceUnits(width);
+                }
+                // display indexes are set in order of position so they do not push each other around
+                foreach (int i in Enumerable.Range(0, columns.Length).OrderBy(i => MiscFunc.parseInt(columns[i].Split(':')[1])))
+                {
+                    int index = MiscFunc.parseInt(columns[i].Split(':')[1]);
+                    if (index >= 0 && index < updateView.Columns.Count)
+                        updateView.Columns[i].DisplayIndex = index;
+                }
+            }
+        }
+
+        private void SaveLayout()
+        {
+            Rectangle rect = this.WindowState == FormWindowState.Normal ? this.Bounds : this.RestoreBounds;
+            int dpi = DeviceDpi;
+            SetConfig("WindowBounds", string.Format("{0},{1},{2},{3}", rect.X, rect.Y, rect.Width * 96 / dpi, rect.Height * 96 / dpi));
+            SetConfig("WindowMaximized", this.WindowState == FormWindowState.Maximized ? "1" : "0");
+
+            List<string> columns = new List<string>();
+            foreach (ColumnHeader col in updateView.Columns)
+                columns.Add(string.Format("{0}:{1}", col.Width * 96 / dpi, col.DisplayIndex));
+            SetConfig("Columns", string.Join("|", columns));
+        }
+
+        // a window started without the foreground right (e.g. through the no UAC scheduled task) opens behind other windows
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            this.Activate();
+            if (Form.ActiveForm != this)
+            {
+                this.TopMost = true;
+                this.TopMost = false;
+            }
+        }
+
         private int GetAutoUpdateDue()
         {
             try
@@ -472,6 +550,10 @@ namespace wumgr
 
         private void WuMgr_FormClosing(object sender, FormClosingEventArgs e)
         {
+            // the form is only visible when there is a layout to save, it stays hidden when started in the tray
+            if (allowshowdisplay)
+                SaveLayout();
+
             if (notifyIcon.Visible && allowshowdisplay)
             {
                 e.Cancel = true;
@@ -603,7 +685,7 @@ namespace wumgr
                     Update.Title,
                     Update.Category,
                     CurrentList == UpdateLists.UpdateHistory ? Update.ApplicationID : Update.KB,
-                    Update.Date.ToString(CultureInfo.CurrentUICulture.DateTimeFormat.ShortDatePattern),
+                    MiscFunc.showDate(Update.Date),
                     FileOps.FormatSize(Update.Size),
                     State};
 
@@ -1022,7 +1104,7 @@ namespace wumgr
             if (args.Found) // if (agent.CurOperation() == WuAgent.AgentOperation.CheckingUpdates)
             {
                 LastCheck = DateTime.Now;
-                SetConfig("LastCheck", LastCheck.ToString());
+                SetConfig("LastCheck", MiscFunc.storeDate(LastCheck));
                 SwitchList(UpdateLists.PendingUpdates);
             }
             else
@@ -1522,7 +1604,8 @@ namespace wumgr
                 return true;
             }
 
-            if (keyData == (Keys.Control | Keys.C))
+            // only copies the update list, other controls like the log box handle their own copy
+            if (keyData == (Keys.Control | Keys.C) && updateView.Focused)
             {
                 string Info = "";
                 foreach (ListViewItem item in updateView.SelectedItems)

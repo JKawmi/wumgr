@@ -66,7 +66,8 @@ namespace wumgr
                 Title = update.Title;
                 Category = GetCategory(update.Categories);
                 Description = update.Description;
-                Date = update.Date;
+                // the history dates from the Windows Update Agent are in UTC
+                Date = DateTime.SpecifyKind(update.Date, DateTimeKind.Utc).ToLocalTime();
                 SupportUrl = update.SupportUrl;
                 ApplicationID = update.ClientApplicationID;
 

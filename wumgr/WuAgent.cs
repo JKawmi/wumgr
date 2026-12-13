@@ -558,7 +558,8 @@ namespace wumgr
                 MultiValueDictionary<string, string> AllFiles = new MultiValueDictionary<string, string>();
                 foreach (UpdateDownloader.Task task in args.Downloads)
                 {
-                    if (task.Failed && task.FileName != null)
+                    // skip failed downloads and tasks that never started (no file name)
+                    if (task.Failed || task.FileName == null)
                         continue;
                     AllFiles.Add(task.KB, task.Path + @"\" + task.FileName);
                 }
@@ -602,32 +603,37 @@ namespace wumgr
 
         void InstallFinished(object sender, UpdateInstaller.FinishedEventArgs args) // "manual" mode
         {
-            if (args.Success)
-            {
+            if (args.SucceededUpdates.Count == args.Updates.Count)
                 AppLog.Line("Updates (Un)Installed succesfully");
+            else
+                AppLog.Line("{0} of {1} updates were (Un)Installed", args.SucceededUpdates.Count, args.Updates.Count);
 
-                foreach (MsUpdate Update in args.Updates)
+            foreach (MsUpdate Update in args.Updates)
+            {
+                // only move updates whose own (un)installation succeeded, not failed or canceled ones
+                if (!args.SucceededUpdates.Contains(Update))
                 {
-                    if (mCurOperation == AgentOperation.InstallingUpdates)
+                    AppLog.Line("Not (Un)Installed: {0}", Update.Title);
+                    continue;
+                }
+
+                if (mCurOperation == AgentOperation.InstallingUpdates)
+                {
+                    if (RemoveFrom(mPendingUpdates, Update))
                     {
-                        if (RemoveFrom(mPendingUpdates, Update))
-                        {
-                            Update.Attributes |= (int)MsUpdate.UpdateAttr.Installed;
-                            mInstalledUpdates.Add(Update);
-                        }
+                        Update.Attributes |= (int)MsUpdate.UpdateAttr.Installed;
+                        mInstalledUpdates.Add(Update);
                     }
-                    else if (mCurOperation == AgentOperation.RemoveingUpdates)
+                }
+                else if (mCurOperation == AgentOperation.RemoveingUpdates)
+                {
+                    if (RemoveFrom(mInstalledUpdates, Update))
                     {
-                        if (RemoveFrom(mInstalledUpdates, Update))
-                        {
-                            Update.Attributes &= ~(int)MsUpdate.UpdateAttr.Installed;
-                            mPendingUpdates.Add(Update);
-                        }
+                        Update.Attributes &= ~(int)MsUpdate.UpdateAttr.Installed;
+                        mPendingUpdates.Add(Update);
                     }
                 }
             }
-            else
-                AppLog.Line("Updates failed to (Un)Install");
 
             if (args.Reboot)
                 AppLog.Line("Reboot is required for one or more updates");
@@ -1101,7 +1107,7 @@ namespace wumgr
                 Program.IniWriteValue(Update.KB, "Info", Update.Description, INIPath);
                 Program.IniWriteValue(Update.KB, "Category", Update.Category, INIPath);
 
-                Program.IniWriteValue(Update.KB, "Date", Update.Date.ToString(CultureInfo.CurrentUICulture.DateTimeFormat.ShortDatePattern), INIPath);
+                Program.IniWriteValue(Update.KB, "Date", MiscFunc.storeDate(Update.Date), INIPath);
                 Program.IniWriteValue(Update.KB, "Size", Update.Size.ToString(), INIPath);
 
                 Program.IniWriteValue(Update.KB, "SupportUrl", Update.SupportUrl, INIPath);
@@ -1131,7 +1137,7 @@ namespace wumgr
                 Update.Description = Program.IniReadValue(Update.KB, "Info", "", INIPath);
                 Update.Category = Program.IniReadValue(Update.KB, "Category", "", INIPath);
 
-                try { Update.Date = DateTime.Parse(Program.IniReadValue(Update.KB, "Date", "", INIPath)); } catch { }
+                Update.Date = MiscFunc.parseDate(Program.IniReadValue(Update.KB, "Date", "", INIPath)) ?? DateTime.MinValue;
                 Update.Size = (decimal)MiscFunc.parseInt(Program.IniReadValue(Update.KB, "Size", "0", INIPath));
 
                 Update.SupportUrl = Program.IniReadValue(Update.KB, "SupportUrl", "", INIPath);
