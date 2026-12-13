@@ -104,6 +104,8 @@ class IniFile
             text.Append("\r\n");
         }
 
+        // the folder may not exist yet, the Windows functions did not create it either but failed silently
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
         string temp = path + ".tmp";
         File.WriteAllText(temp, text.ToString(), new UnicodeEncoding(false, true));
         if (File.Exists(path))

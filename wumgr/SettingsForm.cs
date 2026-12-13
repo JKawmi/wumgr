@@ -9,15 +9,32 @@ namespace wumgr
     // settings of WuMgr itself; the Windows Update options stay in the main window
     class SettingsForm : Form
     {
+        // content width and spacing in logical pixels (96 DPI)
+        private const int ContentWidth = 340;
+        private const int Indent = 18;
+
         private WuMgr mMain;
-        private GroupBox mStartup;
-        private Control mStartupParent;
-        private Point mStartupLocation;
-        private int mStartupWidth;
+        private Font mHeaderFont;
 
         private ComboBox dlLang;
+        private Label lblLangNote;
         private CheckBox chkDark;
         private CheckBox chkNewVersion;
+        private Button btnClose;
+
+        // the startup controls are the main window's own, borrowed while this window is open,
+        // so they keep their behavior; this is where they go back to
+        private class Borrowed
+        {
+            public Control Ctl;
+            public Control Parent;
+            public Point Location;
+            public Size Size;
+            public AnchorStyles Anchor;
+            public Padding Margin;
+            public bool AutoSize;
+        }
+        private List<Borrowed> mBorrowed = new List<Borrowed>();
 
         private class LangItem
         {
@@ -26,12 +43,9 @@ namespace wumgr
             public override string ToString() { return Name; }
         }
 
-        // startup is the "Startup" group of the main window: it is borrowed while this window is open,
-        // so its controls keep their behavior from the main window
-        public SettingsForm(WuMgr main, GroupBox startup)
+        public SettingsForm(WuMgr main, CheckBox autoRun, ComboBox autoCheck, CheckBox noUac)
         {
             mMain = main;
-            mStartup = startup;
 
             Text = Translate.fmt("lbl_settings");
             Font = main.Font;
@@ -42,59 +56,50 @@ namespace wumgr
             StartPosition = FormStartPosition.CenterParent;
             AutoSize = true;
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            Padding = new Padding(LogicalToDeviceUnits(8));
+            Padding = new Padding(Px(20), Px(14), Px(20), Px(16));
+            mHeaderFont = new Font(Font.FontFamily, Font.Size * 1.2f, FontStyle.Bold);
 
-            FlowLayoutPanel page = new FlowLayoutPanel();
-            page.FlowDirection = FlowDirection.TopDown;
-            page.WrapContents = false;
+            int width = Px(ContentWidth);
+            TableLayoutPanel page = new TableLayoutPanel();
+            page.ColumnCount = 1;
+            page.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, width));
             page.AutoSize = true;
             page.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            page.Margin = Padding.Empty;
+            page.Location = new Point(Padding.Left, Padding.Top); // Padding only places docked controls
             Controls.Add(page);
 
             // General
-            GroupBox general = new GroupBox();
-            general.Text = Translate.fmt("lbl_general");
-            general.AutoSize = true;
-            general.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            general.MinimumSize = new Size(mStartup.Width, 0);
-            page.Controls.Add(general);
+            page.Controls.Add(Header(Translate.fmt("lbl_general"), true));
 
-            TableLayoutPanel grid = new TableLayoutPanel();
-            grid.ColumnCount = 1;
-            grid.AutoSize = true;
-            grid.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            grid.Location = new Point(LogicalToDeviceUnits(3), LogicalToDeviceUnits(16));
-            general.Controls.Add(grid);
+            page.Controls.Add(new Label { Text = Translate.fmt("lbl_lang"), AutoSize = true, Margin = new Padding(0, 0, 0, Px(4)) });
+            dlLang = new ComboBoxEx { DropDownStyle = ComboBoxStyle.DropDownList, Width = width, Margin = Padding.Empty };
+            page.Controls.Add(dlLang);
+            lblLangNote = new Label { Text = Translate.fmt("lbl_lang_restart"), AutoSize = true, MaximumSize = new Size(width, 0), Margin = new Padding(0, Px(4), 0, Px(10)) };
+            page.Controls.Add(lblLangNote);
 
-            grid.Controls.Add(new Label { Text = Translate.fmt("lbl_lang"), AutoSize = true, Margin = new Padding(0, 0, 0, LogicalToDeviceUnits(2)) });
-            dlLang = new ComboBox();
-            dlLang.DropDownStyle = ComboBoxStyle.DropDownList;
-            dlLang.Width = mStartup.Width - LogicalToDeviceUnits(10);
-            dlLang.Margin = new Padding(0);
-            grid.Controls.Add(dlLang);
-            Label note = new Label { Text = Translate.fmt("lbl_lang_restart"), AutoSize = true, MaximumSize = new Size(dlLang.Width, 0), Margin = new Padding(0, LogicalToDeviceUnits(2), 0, LogicalToDeviceUnits(6)) };
-            grid.Controls.Add(note);
+            chkDark = new CheckBox { Text = main.DarkModeText.Replace("&", ""), AutoSize = true, Margin = new Padding(0, 0, 0, Px(6)) };
+            page.Controls.Add(chkDark);
+            chkNewVersion = new CheckBox { Text = Translate.fmt("menu_new_ver"), AutoSize = true, Margin = Padding.Empty };
+            page.Controls.Add(chkNewVersion);
 
-            chkDark = new CheckBox { Text = main.DarkModeText, AutoSize = true, Margin = new Padding(0, 0, 0, LogicalToDeviceUnits(2)) };
-            grid.Controls.Add(chkDark);
-            chkNewVersion = new CheckBox { Text = Translate.fmt("menu_new_ver"), AutoSize = true, Margin = new Padding(0, 0, 0, LogicalToDeviceUnits(4)) };
-            grid.Controls.Add(chkNewVersion);
+            // Startup
+            page.Controls.Add(Header(Translate.fmt("lbl_start"), false));
+            // in their own box, so they can be locked together like the Options tab is with -provisioned
+            TableLayoutPanel startup = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Padding.Empty };
+            startup.Enabled = !Program.TestArg("-provisioned");
+            page.Controls.Add(startup);
+            Borrow(startup, autoRun, new Padding(0, 0, 0, Px(4)), 0);
+            Borrow(startup, autoCheck, new Padding(Px(Indent), 0, 0, Px(8)), width - Px(Indent));
+            Borrow(startup, noUac, Padding.Empty, 0);
 
-            // Startup, moved over from the main window
-            mStartupParent = mStartup.Parent;
-            mStartupLocation = mStartup.Location;
-            mStartupWidth = mStartup.Width;
-            mStartupParent.Controls.Remove(mStartup);
-            mStartup.Margin = new Padding(0, LogicalToDeviceUnits(6), 0, 0);
-            mStartup.Visible = true;
-            mStartup.Enabled = !Program.TestArg("-provisioned");
-            page.Controls.Add(mStartup);
-
-            Button btnClose = new Button { Text = Translate.fmt("lbl_close"), AutoSize = true, DialogResult = DialogResult.OK };
+            // Close, right aligned below a little air
+            btnClose = new Button { Text = Translate.fmt("lbl_close"), AutoSize = true, MinimumSize = new Size(Px(88), 0), DialogResult = DialogResult.OK };
             btnClose.Anchor = AnchorStyles.Right;
-            btnClose.Margin = new Padding(0, LogicalToDeviceUnits(8), 0, 0);
+            btnClose.Margin = new Padding(0, Px(20), 0, 0);
             page.Controls.Add(btnClose);
             AcceptButton = CancelButton = btnClose;
+            ActiveControl = btnClose; // otherwise the language list opens focused, with its text highlighted
 
             LoadValues();
 
@@ -105,15 +110,22 @@ namespace wumgr
             ApplyTheme();
         }
 
-        protected override void OnLoad(EventArgs e)
+        private int Px(int logical) { return LogicalToDeviceUnits(logical); }
+
+        private Label Header(string text, bool first)
         {
-            base.OnLoad(e);
-            // both groups as wide as the wider one, the close button on the right
-            int width = Math.Max(mStartup.Width, mStartup.Parent.Controls[0].Width);
-            mStartup.Width = width;
-            mStartup.Parent.Controls[0].MinimumSize = new Size(width, 0);
-            Control close = mStartup.Parent.Controls[2];
-            close.Margin = new Padding(width - close.Width, close.Margin.Top, 0, 0);
+            return new Label { Text = text.Replace("&", ""), Font = mHeaderFont, AutoSize = true, Margin = new Padding(0, first ? 0 : Px(22), 0, Px(8)) };
+        }
+
+        private void Borrow(TableLayoutPanel page, Control ctl, Padding margin, int width)
+        {
+            mBorrowed.Add(new Borrowed { Ctl = ctl, Parent = ctl.Parent, Location = ctl.Location, Size = ctl.Size, Anchor = ctl.Anchor, Margin = ctl.Margin, AutoSize = ctl.AutoSize });
+            ctl.Parent.Controls.Remove(ctl);
+            ctl.Anchor = AnchorStyles.Left | AnchorStyles.Top;
+            ctl.Margin = margin;
+            if (width > 0)
+                ctl.Width = width;
+            page.Controls.Add(ctl);
         }
 
         private void LoadValues()
@@ -152,17 +164,24 @@ namespace wumgr
         {
             Theme.Apply(this);
             Theme.SetTitleBar(Handle);
+            lblLangNote.ForeColor = Theme.Dark ? Theme.DimText : SystemColors.GrayText;
         }
 
-        // gives the Startup group back to the main window
+        // gives the startup controls back to the main window
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            mStartup.Parent.Controls.Remove(mStartup);
-            mStartup.Width = mStartupWidth;
-            mStartup.Location = mStartupLocation;
-            mStartup.Visible = false;
-            mStartupParent.Controls.Add(mStartup);
-            Theme.Apply(mStartup);
+            foreach (Borrowed b in mBorrowed)
+            {
+                b.Ctl.Parent.Controls.Remove(b.Ctl);
+                b.Ctl.Anchor = b.Anchor;
+                b.Ctl.Margin = b.Margin;
+                b.Ctl.AutoSize = b.AutoSize;
+                b.Ctl.Location = b.Location;
+                b.Ctl.Size = b.Size;
+                b.Parent.Controls.Add(b.Ctl);
+                Theme.Apply(b.Ctl);
+            }
+            mHeaderFont.Dispose();
             base.OnFormClosed(e);
         }
     }

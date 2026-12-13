@@ -457,6 +457,8 @@ namespace wumgr
             Theme.SetTitleBar(this.Handle);
             Theme.SetScrollBars(updateView);
             Theme.SetScrollBars(logBox);
+            // the sunken border is drawn white on a dark background
+            logBox.BorderStyle = dark ? BorderStyle.None : BorderStyle.Fixed3D;
             SetButtonImages(DeviceDpi);
             bUpdateList = true;
         }
@@ -1604,8 +1606,9 @@ namespace wumgr
             btnSettings = new Button();
             btnSettings.Text = Translate.fmt("btn_settings");
             btnSettings.AutoSize = true;
-            btnSettings.Location = new Point(gbStartup.Left, gbStartup.Top + LogicalToDeviceUnits(6));
-            btnSettings.MinimumSize = new Size(gbStartup.Width, 0);
+            // right below the options, as wide as the update source list above them
+            btnSettings.Location = new Point(dlSource.Left, chkMsUpd.Bottom + LogicalToDeviceUnits(12));
+            btnSettings.MinimumSize = new Size(dlSource.Width, 0);
             btnSettings.Click += delegate { ShowSettings(); };
             tabOptions.Controls.Add(btnSettings);
             gbStartup.Visible = false;
@@ -1621,7 +1624,7 @@ namespace wumgr
                 return;
             }
             notifyIcon_BalloonTipClicked(null, null); // from the tray, show the main window first
-            using (mSettings = new SettingsForm(this, gbStartup))
+            using (mSettings = new SettingsForm(this, chkAutoRun, dlAutoCheck, chkNoUAC))
                 mSettings.ShowDialog(this);
             mSettings = null;
         }
