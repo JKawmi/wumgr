@@ -2,6 +2,26 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [1.3] - 2026-12-13
+### Added
+- Update deferral: a new Defer tab holds back updates for 3 to 30 days after their release; deferred updates are greyed out, skipped by Select All and not announced. Definition updates are not deferred by default
+- Translations are included in the download, and a Swedish translation thx @SoupLette
+- The log can be resized by dragging the gap above it
+- Time stamps in the log
+- Confirmation before canceling an operation
+- "Visit WuMgr on GitHub" link to the releases page
+
+### Fixed
+- Manual install: Office updates were reported as installed without being installed
+- Manual install: updates that are not applicable were counted as installed
+- The translation was picked from the language Windows was installed with instead of the display language
+- Brazilian Portuguese and Chinese translations never loaded
+- Error messages could stack up when searches kept failing
+- The "some updates failed" message was not shown when an installation failed
+- System Center Endpoint Protection client updates failed to install
+
+### Changed
+- Window title and About box point to this fork, crediting David Xanatos as the original author
 ## [1.2] - 2026-12-13
 ### Added
 - Dark mode; follows the Windows app theme automatically (Windows 10+), with a toggle checkbox to override it thx @revoconner
