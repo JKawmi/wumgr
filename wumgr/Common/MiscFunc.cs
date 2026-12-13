@@ -36,6 +36,34 @@ class MiscFunc
         return ((uint)Environment.TickCount - lastInPut.dwTime)/1000;
     }
 
+    // dates are stored culture independent so they read back correctly whatever the language or regional settings
+    public static string storeDate(DateTime date)
+    {
+        return date.ToString("o", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    // reads dates written by storeDate, and the culture dependent ones written by older versions
+    public static DateTime? parseDate(string str)
+    {
+        if (string.IsNullOrEmpty(str))
+            return null;
+        DateTime date;
+        if (DateTime.TryParseExact(str, "o", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out date))
+            return date;
+        // older versions wrote update dates with the UI culture and the last check time with the current culture
+        if (DateTime.TryParse(str, System.Globalization.CultureInfo.CurrentUICulture, System.Globalization.DateTimeStyles.None, out date))
+            return date;
+        if (DateTime.TryParse(str, System.Globalization.CultureInfo.CurrentCulture, System.Globalization.DateTimeStyles.None, out date))
+            return date;
+        return null;
+    }
+
+    // short date in the user's regional format
+    public static string showDate(DateTime date)
+    {
+        return date.ToString("d", System.Globalization.CultureInfo.CurrentCulture);
+    }
+
     public static int parseInt(string str, int def = 0)
     {
         try

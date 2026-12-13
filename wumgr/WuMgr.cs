@@ -251,8 +251,8 @@ namespace wumgr
                 chkManual.Checked = true;
 
             try {
-                LastCheck = DateTime.Parse(GetConfig("LastCheck", ""));
-                AppLog.Line("Last Checked for updates: {0}", LastCheck.ToString(CultureInfo.CurrentUICulture.DateTimeFormat.ShortDatePattern));
+                LastCheck = MiscFunc.parseDate(GetConfig("LastCheck", "")).Value;
+                AppLog.Line("Last Checked for updates: {0}", MiscFunc.showDate(LastCheck));
             } catch {
                 LastCheck = DateTime.Now;
             }
@@ -549,7 +549,7 @@ namespace wumgr
                     Update.Title,
                     Update.Category,
                     CurrentList == UpdateLists.UpdateHistory ? Update.ApplicationID : Update.KB,
-                    Update.Date.ToString(CultureInfo.CurrentUICulture.DateTimeFormat.ShortDatePattern),
+                    MiscFunc.showDate(Update.Date),
                     FileOps.FormatSize(Update.Size),
                     State};
 
@@ -963,7 +963,7 @@ namespace wumgr
             if (args.Found) // if (agent.CurOperation() == WuAgent.AgentOperation.CheckingUpdates)
             {
                 LastCheck = DateTime.Now;
-                SetConfig("LastCheck", LastCheck.ToString());
+                SetConfig("LastCheck", MiscFunc.storeDate(LastCheck));
                 SwitchList(UpdateLists.PendingUpdates);
             }
             else
