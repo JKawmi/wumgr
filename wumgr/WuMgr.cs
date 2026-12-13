@@ -375,7 +375,8 @@ namespace wumgr
                 }
             }
 
-            if ((doUpdte || (updateNow && !ResultShown)) && agent.IsActive())
+            // no new search while an error box is open, a failing search would stack up error boxes
+            if ((doUpdte || updateNow) && !ResultShown && agent.IsActive())
             {
                 doUpdte = false;
                 if (chkOffline.Checked)
@@ -1050,6 +1051,9 @@ namespace wumgr
 
         private void btnCancel_Click(object sender, EventArgs e)
         {
+            // canceling an installation can take a long time to complete, so make sure it was intended
+            if (MessageBox.Show(Translate.fmt("msg_cancel"), Program.mName, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
             agent.CancelOperations();
         }
 
@@ -1150,7 +1154,7 @@ namespace wumgr
                     MessageBox.Show(Translate.fmt("msg_inst_done", agent.dlPath), Program.mName, MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
-                else if (ret == WuAgent.RetCodes.DownloadFailed)
+                else if (ret == WuAgent.RetCodes.InstallFailed)
                 {
                     MessageBox.Show(Translate.fmt("msg_inst_err", agent.dlPath), Program.mName, MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
                     return;
@@ -1173,6 +1177,13 @@ namespace wumgr
             }
 
             string action = GetOpStr(op);
+
+            // only one error box at a time, further errors only go to the log
+            if (ResultShown)
+            {
+                AppLog.Line(Translate.fmt("msg_err", action, status));
+                return;
+            }
 
             ResultShown = true;
             MessageBox.Show(Translate.fmt("msg_err", action, status), Program.mName, MessageBoxButtons.OK, MessageBoxIcon.Error);

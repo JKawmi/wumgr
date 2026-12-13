@@ -16,7 +16,8 @@ namespace wumgr
         {
             if (lang == "")
             {
-                CultureInfo ci = CultureInfo.InstalledUICulture;
+                // the user's display language, InstalledUICulture is the language Windows was installed with
+                CultureInfo ci = CultureInfo.CurrentUICulture;
 
                 /*Console.WriteLine("Default Language Info:");
                 Console.WriteLine("* Name: {0}", ci.Name);
@@ -57,6 +58,7 @@ namespace wumgr
             mStrings.Add("err_int", "Internal error");
             mStrings.Add("err_file", "Required file(s) could not be found");
             mStrings.Add("msg_err", "{0} failed: {1}.");
+            mStrings.Add("msg_cancel", "Do you really want to cancel the current operation?");
             mStrings.Add("msg_wuau", "Windows Update Service is not available, try to start it?");
             mStrings.Add("menu_tools", "&Tools");
             mStrings.Add("menu_about", "&About");

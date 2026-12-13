@@ -211,6 +211,9 @@ namespace wumgr
                name.IndexOf("OFV", StringComparison.CurrentCultureIgnoreCase) == 0 ||
                name.IndexOf("2553065", StringComparison.CurrentCultureIgnoreCase) == 0)
                 startInfo.Arguments = "/q /norestart";
+            // System Center Endpoint Protection client updates reject /z
+            else if (name.IndexOf("scepinstall", StringComparison.CurrentCultureIgnoreCase) == 0)
+                startInfo.Arguments = "/s /q";
             else
                 startInfo.Arguments = "/q /z";
 

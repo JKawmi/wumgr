@@ -23,6 +23,8 @@ class AppLog
 
     public void logLine(String line)
     {
+        // time of the event, not of when the UI thread gets to it
+        line = DateTime.Now.ToString("T", System.Globalization.CultureInfo.CurrentCulture) + "  " + line;
         mDispatcher.BeginInvoke(new Action(() => {
             mLogList.Add(line);
             while (mLogList.Count > 100)
