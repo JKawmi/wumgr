@@ -238,7 +238,8 @@ namespace wumgr
             return ExecTask(startInfo);
         }
 
-        private bool CheckCab(string fileName)
+        // true or false when DISM can read the package, null when it is not a Windows package (e.g. an Office update)
+        private bool? CheckCab(string fileName)
         {
             try
             {
@@ -246,15 +247,15 @@ namespace wumgr
                 proc.StartInfo.FileName = Environment.ExpandEnvironmentVariables(@"%SystemRoot%\System32\Dism.exe");
                 proc.StartInfo.Arguments = "/Online /Get-PackageInfo /PackagePath:\"" + fileName + "\" /English";
                 proc.StartInfo.RedirectStandardOutput = true;
-                proc.StartInfo.RedirectStandardError = true;
                 proc.StartInfo.UseShellExecute = false;
                 proc.StartInfo.CreateNoWindow = true;
-                proc.EnableRaisingEvents = true;
                 proc.Start();
+                // read before waiting, a full output pipe would block DISM
+                string output = proc.StandardOutput.ReadToEnd();
                 proc.WaitForExit();
-                while (!proc.StandardOutput.EndOfStream)
+                foreach (string text in output.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None))
                 {
-                    string[] line = proc.StandardOutput.ReadLine().Split(':');
+                    string[] line = text.Split(':');
                     if (line.Length != 2)
                         continue;
                     
@@ -266,21 +267,72 @@ namespace wumgr
             }
             catch (Exception e)
             {
-                Console.WriteLine("Dism error: {0}", e.Message);
+                AppLog.Line("Dism error: {0}", e.Message);
             }
-            return false;
+            return null;
         }
 
         private int InstallCab(string fileName)
         {
-            if (!CheckCab(fileName) || Canceled)
-                return 0; // update not aplicable or user canceled
+            bool? applicable = CheckCab(fileName);
+            if (Canceled)
+                return 0;
+            if (applicable == null)
+                return InstallCabPatches(fileName);
+            if (applicable == false)
+            {
+                AppLog.Line("Update is not applicable to this system: {0}", fileName);
+                return 0;
+            }
 
             ProcessStartInfo startInfo = new ProcessStartInfo();
             startInfo.FileName = @"%SystemRoot%\System32\Dism.exe";
             startInfo.Arguments = "/Online /Quiet /NoRestart /Add-Package /PackagePath:\"" + fileName + "\" /IgnoreCheck";
 
             return ExecTask(startInfo);
+        }
+
+        // a cab that is not a Windows package, e.g. an Office update: unpack it and apply the Windows Installer patches (.msp) inside
+        private int InstallCabPatches(string fileName)
+        {
+            string path = Path.Combine(Path.GetDirectoryName(fileName), Path.GetFileNameWithoutExtension(fileName));
+            Directory.CreateDirectory(path);
+
+            ProcessStartInfo expand = new ProcessStartInfo();
+            expand.FileName = @"%SystemRoot%\System32\expand.exe";
+            expand.Arguments = "\"" + fileName + "\" -F:* \"" + path + "\"";
+            ExecTask(expand);
+
+            string[] patches = Directory.GetFiles(path, "*.msp", SearchOption.AllDirectories);
+            if (patches.Length == 0)
+            {
+                AppLog.Line("Error: not a Windows package and no Windows Installer patch found in: {0}", fileName);
+                return -1;
+            }
+
+            int result = 0;
+            foreach (string patch in patches)
+            {
+                if (Canceled)
+                    break;
+
+                AppLog.Line("Installing patch: {0}", patch);
+                ProcessStartInfo startInfo = new ProcessStartInfo();
+                startInfo.FileName = @"%SystemRoot%\System32\msiexec.exe";
+                startInfo.Arguments = "/p \"" + patch + "\" /qn /norestart";
+
+                int exitCode = ExecTask(startInfo);
+                if (exitCode == 3010)
+                    result = 3010; // reboot required
+                else if (exitCode == 1642)
+                    AppLog.Line("Patch is not applicable, the product it updates is not installed: {0}", patch);
+                else if (exitCode != 0)
+                {
+                    AppLog.Line("Error, msiexec exit code: {0}", exitCode);
+                    return exitCode;
+                }
+            }
+            return result;
         }
 
         private int ExecTask(ProcessStartInfo startInfo, bool silent = true)
@@ -299,6 +351,14 @@ namespace wumgr
             proc.StartInfo = startInfo;
             proc.EnableRaisingEvents = true;
             proc.Start();
+            if (silent)
+            {
+                // the output has to be read, a program writing more than the pipe buffer holds would block forever
+                proc.OutputDataReceived += (s, e) => { };
+                proc.ErrorDataReceived += (s, e) => { };
+                proc.BeginOutputReadLine();
+                proc.BeginErrorReadLine();
+            }
             proc.WaitForExit();
 
             return proc.ExitCode;
