@@ -2,15 +2,22 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
-## [Unreleased]
+## [1.2] - 2026-12-13
 ### Added
 - Dark mode; follows the Windows app theme automatically (Windows 10+), with a toggle checkbox to override it thx @revoconner
 - Tooltips for all controls (English only for now) thx @revoconner
+- Copy / Select All context menu for the log
+- Window position, size, column widths and column order are remembered
 
 ### Fixed
 - High DPI: the DpiAwareness setting added in 1.1 never took effect; it needs .NET Framework 4.7+ thx @revoconner
 - Non-ASCII text in translation INI files was garbled when the system locale differed from the language thx @Raymai97
 - Typos in comments thx @zolong1
+- Manual install reported updates without download URLs as installed; only updates that actually installed are moved now
+- Update history dates were shown in UTC instead of local time
+- Dates are shown in the regional date format instead of the UI language's format, and stored culture independent
+- Ctrl+C was captured for the whole window, so the log could not be copied
+- The window could open behind other windows
 
 ### Changed
 - Requires .NET Framework 4.8.1 (was 4.6.1)
