@@ -256,8 +256,8 @@ namespace wumgr
 
         }
 
-        [DllImport("kernel32")]
-        private static extern long WritePrivateProfileString(string section, string key, string val, string filePath);
+        [DllImport("kernel32", CharSet = CharSet.Unicode)]
+        private static extern bool WritePrivateProfileString(string section, string key, string val, string filePath);
         public static void IniWriteValue(string Section, string Key, string Value, string INIPath = null)
         {
             WritePrivateProfileString(Section, Key, Value, INIPath != null ? INIPath : GetINIPath());

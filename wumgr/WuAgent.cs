@@ -546,7 +546,7 @@ namespace wumgr
                 AppLog.Line("wsusscn2.cab downloaded");
 
                 RetCodes ret = ClearOffline();
-                if (ret == RetCodes.Success)l
+                if (ret == RetCodes.Success)
                     ret = SetupOffline();
                 if (ret == RetCodes.Success)
                     ret = SearchForUpdates();
