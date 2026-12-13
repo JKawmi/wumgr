@@ -82,6 +82,7 @@ namespace wumgr
             
             mUpdateSearcher = mUpdateSession.CreateUpdateSearcher();
 
+            mHistoryCount = 0; // read the whole history again
             UpdateHistory();
             return true;
         }
@@ -196,18 +197,32 @@ namespace wumgr
             return GetServiceName(ID, false);
         }
 
+        // history entries already queried from Windows Update, the list itself also holds cached ones
+        private int mHistoryCount = 0;
+
         public void UpdateHistory()
         {
-            mUpdateHistory.Clear();
             int count = mUpdateSearcher.GetTotalHistoryCount();
-            if (count == 0) // sanity check
+
+            // the history is newest first and only grows, so only the new entries are queried;
+            // when it shrank (history cleared) or was not queried yet everything is read again
+            int fetch = count;
+            if (mHistoryCount > 0 && count >= mHistoryCount)
+                fetch = count - mHistoryCount;
+            else
+                mUpdateHistory.Clear();
+            mHistoryCount = count;
+            if (fetch == 0)
                 return;
-            foreach (IUpdateHistoryEntry2 update in mUpdateSearcher.QueryHistory(0, count))
+
+            List<MsUpdate> entries = new List<MsUpdate>();
+            foreach (IUpdateHistoryEntry2 update in mUpdateSearcher.QueryHistory(0, fetch))
             {
                 if (update.Title == null) // sanity check
                     continue;
-                mUpdateHistory.Add(new MsUpdate(update));
+                entries.Add(new MsUpdate(update));
             }
+            mUpdateHistory.InsertRange(0, entries);
         }
 
         public enum RetCodes
@@ -238,7 +253,17 @@ namespace wumgr
                 {
                     AppLog.Line("Setting up 'Offline Sync Service'");
 
-                    // http://go.microsoft.com/fwlink/p/?LinkID=74689
+                    // the catalog decides which updates are offered, so it has to be Microsoft's own
+                    string signError;
+                    if (!System.IO.File.Exists(dlPath + @"\wsusscn2.cab"))
+                        throw new System.IO.FileNotFoundException("wsusscn2.cab not found in " + dlPath);
+                    if (!Signature.IsMicrosoftSigned(dlPath + @"\wsusscn2.cab", out signError))
+                    {
+                        AppLog.Line("Error: wsusscn2.cab not used, {0}", signError);
+                        return RetCodes.InternalError;
+                    }
+
+                    // https://go.microsoft.com/fwlink/p/?LinkID=74689
                     mOfflineService = mUpdateServiceManager.AddScanPackageService(mMyOfflineSvc, dlPath + @"\wsusscn2.cab");
                 }
 
@@ -352,7 +377,7 @@ namespace wumgr
 
                 List<UpdateDownloader.Task> downloads = new List<UpdateDownloader.Task>();
                 UpdateDownloader.Task download = new UpdateDownloader.Task();
-                download.Url = Program.IniReadValue("Options", "OfflineCab", "http://go.microsoft.com/fwlink/p/?LinkID=74689");
+                download.Url = Program.IniReadValue("Options", "OfflineCab", "https://go.microsoft.com/fwlink/p/?LinkID=74689");
                 download.Path = dlPath;
                 download.FileName = "wsusscn2.cab";
                 downloads.Add(download); 
@@ -1082,71 +1107,78 @@ namespace wumgr
 
         protected void OnUpdatesChanged(bool found = false)
         {
-            string INIPath = dlPath + @"\updates.ini";
-            FileOps.DeleteFile(INIPath);
+            // written in one go, writing it value by value rewrote the whole file for every value
+            IniFile ini = new IniFile();
+            StoreUpdates(ini, mUpdateHistory);
+            StoreUpdates(ini, mPendingUpdates);
+            StoreUpdates(ini, mInstalledUpdates);
+            StoreUpdates(ini, mHiddenUpdates);
+            try
+            {
+                ini.Save(dlPath + @"\updates.ini");
+            }
+            catch (Exception err)
+            {
+                AppLog.Line("Can't save the update list: {0}", err.Message);
+            }
 
-            StoreUpdates(mUpdateHistory);
-            StoreUpdates(mPendingUpdates);
-            StoreUpdates(mInstalledUpdates);
-            StoreUpdates(mHiddenUpdates);
-            
             UpdatesChaged?.Invoke(this, new UpdatesArgs(found));
         }
 
-        private void StoreUpdates(List<MsUpdate> Updates)
+        private void StoreUpdates(IniFile ini, List<MsUpdate> Updates)
         {
-            string INIPath = dlPath + @"\updates.ini";
             foreach (MsUpdate Update in Updates)
             {
                 if (Update.KB.Length == 0) // sanity check
                     continue;
 
-                Program.IniWriteValue(Update.KB, "UUID", Update.UUID, INIPath);
+                ini.Set(Update.KB, "UUID", Update.UUID);
 
-                Program.IniWriteValue(Update.KB, "Title", Update.Title, INIPath);
-                Program.IniWriteValue(Update.KB, "Info", Update.Description, INIPath);
-                Program.IniWriteValue(Update.KB, "Category", Update.Category, INIPath);
+                ini.Set(Update.KB, "Title", Update.Title);
+                ini.Set(Update.KB, "Info", Update.Description);
+                ini.Set(Update.KB, "Category", Update.Category);
 
-                Program.IniWriteValue(Update.KB, "Date", MiscFunc.storeDate(Update.Date), INIPath);
-                Program.IniWriteValue(Update.KB, "Size", Update.Size.ToString(), INIPath);
+                ini.Set(Update.KB, "Date", MiscFunc.storeDate(Update.Date));
+                ini.Set(Update.KB, "Size", Update.Size.ToString());
 
-                Program.IniWriteValue(Update.KB, "SupportUrl", Update.SupportUrl, INIPath);
+                ini.Set(Update.KB, "SupportUrl", Update.SupportUrl);
 
-                Program.IniWriteValue(Update.KB, "Downloads", string.Join("|",Update.Downloads.Cast<string>().ToArray<string>()), INIPath);
+                ini.Set(Update.KB, "Downloads", string.Join("|", Update.Downloads.Cast<string>().ToArray<string>()));
 
-                Program.IniWriteValue(Update.KB, "State", ((int)Update.State).ToString(), INIPath);
-                Program.IniWriteValue(Update.KB, "Attributes", Update.Attributes.ToString(), INIPath);
-                Program.IniWriteValue(Update.KB, "ResultCode", Update.ResultCode.ToString(), INIPath);
-                Program.IniWriteValue(Update.KB, "HResult", Update.HResult.ToString(), INIPath);
+                ini.Set(Update.KB, "State", ((int)Update.State).ToString());
+                ini.Set(Update.KB, "Attributes", Update.Attributes.ToString());
+                ini.Set(Update.KB, "ResultCode", Update.ResultCode.ToString());
+                ini.Set(Update.KB, "HResult", Update.HResult.ToString());
             }
         }
 
         private void LoadUpdates()
         {
-            string INIPath = dlPath + @"\updates.ini";
-            foreach (string KB in Program.IniEnumSections(INIPath))
+            // read in one go, also the section list of the Windows functions is cut off after 8192 characters
+            IniFile ini = IniFile.Load(dlPath + @"\updates.ini");
+            foreach (string KB in ini.Sections)
             {
                 if (KB.Length == 0)
                     continue;
 
                 MsUpdate Update = new MsUpdate();
                 Update.KB = KB;
-                Update.UUID = Program.IniReadValue(Update.KB, "UUID", "", INIPath);
+                Update.UUID = ini.Get(KB, "UUID");
 
-                Update.Title = Program.IniReadValue(Update.KB, "Title", "", INIPath);
-                Update.Description = Program.IniReadValue(Update.KB, "Info", "", INIPath);
-                Update.Category = Program.IniReadValue(Update.KB, "Category", "", INIPath);
+                Update.Title = ini.Get(KB, "Title");
+                Update.Description = ini.Get(KB, "Info");
+                Update.Category = ini.Get(KB, "Category");
 
-                Update.Date = MiscFunc.parseDate(Program.IniReadValue(Update.KB, "Date", "", INIPath)) ?? DateTime.MinValue;
-                Update.Size = (decimal)MiscFunc.parseInt(Program.IniReadValue(Update.KB, "Size", "0", INIPath));
+                Update.Date = MiscFunc.parseDate(ini.Get(KB, "Date")) ?? DateTime.MinValue;
+                Update.Size = (decimal)MiscFunc.parseInt(ini.Get(KB, "Size", "0"));
 
-                Update.SupportUrl = Program.IniReadValue(Update.KB, "SupportUrl", "", INIPath);
-                Update.Downloads.AddRange(Program.IniReadValue(Update.KB, "Downloads", "", INIPath).Split('|'));
+                Update.SupportUrl = ini.Get(KB, "SupportUrl");
+                Update.Downloads.AddRange(ini.Get(KB, "Downloads").Split('|'));
 
-                Update.State = (MsUpdate.UpdateState)MiscFunc.parseInt(Program.IniReadValue(Update.KB, "State", "0", INIPath));
-                Update.Attributes = MiscFunc.parseInt(Program.IniReadValue(Update.KB, "Attributes", "0", INIPath));
-                Update.ResultCode = MiscFunc.parseInt(Program.IniReadValue(Update.KB, "ResultCode", "0", INIPath));
-                Update.HResult = MiscFunc.parseInt(Program.IniReadValue(Update.KB, "HResult", "0", INIPath));
+                Update.State = (MsUpdate.UpdateState)MiscFunc.parseInt(ini.Get(KB, "State", "0"));
+                Update.Attributes = MiscFunc.parseInt(ini.Get(KB, "Attributes", "0"));
+                Update.ResultCode = MiscFunc.parseInt(ini.Get(KB, "ResultCode", "0"));
+                Update.HResult = MiscFunc.parseInt(ini.Get(KB, "HResult", "0"));
 
                 switch (Update.State)
                 {
@@ -1157,7 +1189,6 @@ namespace wumgr
                 }
             }
         }
-
         class UpdateCallback : ISearchCompletedCallback, IDownloadProgressChangedCallback, IDownloadCompletedCallback, IInstallationProgressChangedCallback, IInstallationCompletedCallback
         {
             private WuAgent agent;

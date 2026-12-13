@@ -164,6 +164,16 @@ namespace wumgr
                     if (Canceled)
                         break;
 
+                    // the file runs with administrator rights and may have come over plain http,
+                    // so it has to be signed by Microsoft, whatever its link claimed
+                    string signError;
+                    if (!Signature.IsMicrosoftSigned(File, out signError))
+                    {
+                        if (MiscFunc.parseInt(Program.IniReadValue("Options", "AllowUnsigned", "0")) == 0)
+                            throw new System.Security.SecurityException("Not installed, " + signError + ": " + File);
+                        AppLog.Line("Warning: {0}, installing anyway because AllowUnsigned is set: {1}", signError, File);
+                    }
+
                     int exitCode = 0;
 
                     if (ext.Equals(".exe", StringComparison.CurrentCultureIgnoreCase))

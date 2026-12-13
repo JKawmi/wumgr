@@ -118,6 +118,9 @@ namespace wumgr
                 }
             }
 
+            if (MiscFunc.IsAdministrator())
+                RemoveUnsafeSkipUac();
+
             if (!FileOps.TestWrite(GetINIPath()))
             {
                 Console.WriteLine("Can't write to default working directory.");
@@ -323,6 +326,49 @@ namespace wumgr
             return (subKey != null && subKey.GetValue("wumgr") != null);
         }
 
+        // a program in one of these folders can only be replaced by an administrator
+        static public bool IsProtectedPath(string path)
+        {
+            if (string.IsNullOrEmpty(path))
+                return false;
+            string full;
+            try { full = Path.GetFullPath(path); } catch { return false; }
+            foreach (string root in new string[] {
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+                Environment.GetEnvironmentVariable("ProgramW6432") })
+            {
+                if (!string.IsNullOrEmpty(root) && full.StartsWith(root.TrimEnd('\\') + @"\", StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
+        // the task starts wumgr with administrator rights without asking, so wumgr must be somewhere only administrators can change it;
+        // otherwise any program running as the user could replace wumgr.exe, or its Tools, and get administrator rights silently
+        static public bool CanSkipUac()
+        {
+            return MiscFunc.IsRunningAsUwp() || IsProtectedPath(System.Reflection.Assembly.GetExecutingAssembly().Location);
+        }
+
+        // removes a no-UAC task of an older version that starts wumgr from an unprotected folder
+        static public void RemoveUnsafeSkipUac()
+        {
+            try
+            {
+                TaskScheduler.TaskScheduler service = new TaskScheduler.TaskScheduler();
+                service.Connect();
+                ITaskFolder folder = service.GetFolder(@"\"); // root
+                IRegisteredTask task = folder.GetTask(nTaskName);
+                string path = ((IExecAction)task.Definition.Actions[1]).Path;
+                if (IsProtectedPath(path) || (MiscFunc.IsRunningAsUwp() && path.Equals(System.Reflection.Assembly.GetExecutingAssembly().Location, StringComparison.OrdinalIgnoreCase)))
+                    return;
+                folder.DeleteTask(nTaskName, 0);
+                AppLog.Line("Removed the 'Always run as Administrator' task: it started {0}, a folder where any program can replace it. Install WuMgr in Program Files to use this option.", path);
+            }
+            catch { } // no task
+        }
+
         static public bool IsSkipUacRun()
         {
             try
@@ -346,6 +392,12 @@ namespace wumgr
                 ITaskFolder folder = service.GetFolder(@"\"); // root
                 if (is_enable)
                 {
+                    if (!CanSkipUac())
+                    {
+                        AppLog.Line("Not enabling 'Always run as Administrator': WuMgr has to be in Program Files for that.");
+                        return false;
+                    }
+
                     string exePath = System.Reflection.Assembly.GetExecutingAssembly().Location;
 
                     ITaskDefinition task = service.NewTask(0);

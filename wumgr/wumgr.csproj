@@ -91,6 +91,8 @@
   <ItemGroup>
     <Compile Include="Common\HttpTask.cs" />
     <Compile Include="Common\FileOps.cs" />
+    <Compile Include="Common\IniFile.cs" />
+    <Compile Include="Common\Signature.cs" />
     <Compile Include="Common\AppLog.cs" />
     <Compile Include="Common\KnownFolders.cs" />
     <Compile Include="Common\ListViewExtended.cs">

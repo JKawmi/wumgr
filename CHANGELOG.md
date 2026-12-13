@@ -2,6 +2,19 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [Unreleased]
+### Added
+- Optional check for new versions (Tools menu, off by default)
+
+### Security
+- Manual install only installs files signed by Microsoft; update downloads often come over plain http, so a file swapped on the way was installed with administrator rights
+- The offline update catalog (wsusscn2.cab) is downloaded over https and only used when signed by Microsoft
+- "Always run as Administrator" is only available when WuMgr is in Program Files. In other folders any program could replace wumgr.exe or its Tools and get administrator rights without a prompt; such a task from an older version is removed
+
+### Fixed
+- Saving the update list took seconds with many updates and froze the window
+- Showing the list read the settings file several times for every update
+- Opening the history read the whole update history again every time
 ## [1.3] - 2026-12-13
 ### Added
 - Update deferral: a new Defer tab holds back updates for 3 to 30 days after their release; deferred updates are greyed out, skipped by Select All and not announced. Definition updates are not deferred by default

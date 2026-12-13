@@ -141,6 +141,7 @@ namespace wumgr
             mStrings.Add("tip_defer", "How long after its release an update is held back");
             mStrings.Add("tip_defer_defs", "Definition updates, like those for Microsoft Defender, are never deferred");
             mStrings.Add("stat_deferred", "Deferred until {0}");
+            mStrings.Add("msg_no_uac_folder", "\"{0}\" is only available when WuMgr is in Program Files.\r\n\r\nIn any other folder, every program you run could replace wumgr.exe and would then be started with administrator rights without asking.");
             mStrings.Add("menu_new_ver", "Notify about new versions");
             mStrings.Add("msg_new_ver", "{0} version {1} is available");
             mStrings.Add("msg_ver_current", "Version {0} is the latest version");

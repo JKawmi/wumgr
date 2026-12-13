@@ -663,7 +663,8 @@ namespace wumgr
 
         void LoadList(List<MsUpdate> List)
         {
-            string INIPath = Program.wrkPath + @"\Updates.ini";
+            // the per update settings, read once instead of several times for every update
+            IniFile ini = IniFile.Load(Program.wrkPath + @"\Updates.ini");
 
             updateView.Items.Clear();
             List<ListViewItem> items = new List<ListViewItem>();
@@ -758,9 +759,9 @@ namespace wumgr
 
                 if (CurrentList == UpdateLists.PendingUpdates)
                 {
-                    if (MiscFunc.parseInt(Program.IniReadValue(Update.KB, "BlackList", "0", INIPath)) != 0)
+                    if (MiscFunc.parseInt(ini.Get(Update.KB, "BlackList", "0")) != 0)
                         item.Font = new Font(item.Font.FontFamily, item.Font.Size, FontStyle.Strikeout);
-                    else if (MiscFunc.parseInt(Program.IniReadValue(Update.KB, "Select", "0", INIPath)) != 0)
+                    else if (MiscFunc.parseInt(ini.Get(Update.KB, "Select", "0")) != 0)
                         item.Checked = true;
 
                     if (IsDeferred(Update))
@@ -768,11 +769,11 @@ namespace wumgr
                 }
                 else if (CurrentList == UpdateLists.InstaledUpdates)
                 {
-                    if (MiscFunc.parseInt(Program.IniReadValue(Update.KB, "Remove", "0", INIPath)) != 0)
+                    if (MiscFunc.parseInt(ini.Get(Update.KB, "Remove", "0")) != 0)
                         item.Checked = true;
                 }
 
-                string colorStr = Program.IniReadValue(Update.KB, "Color", "", INIPath);
+                string colorStr = ini.Get(Update.KB, "Color", "");
                 if (colorStr.Length > 0)
                 {
                     Color? color = MiscFunc.parseColor(colorStr);
@@ -1514,7 +1515,15 @@ namespace wumgr
         {
             if (mSuspendUpdate)
                 return;
-            Program.SkipUacEnable(chkNoUAC.Checked);
+            // only where wumgr.exe can not be replaced by other programs
+            if (chkNoUAC.Checked && !Program.CanSkipUac())
+                MessageBox.Show(Translate.fmt("msg_no_uac_folder", chkNoUAC.Text.Replace("&", "")), Program.mName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if ((chkNoUAC.Checked && !Program.CanSkipUac()) || !Program.SkipUacEnable(chkNoUAC.Checked))
+            {
+                mSuspendUpdate = true;
+                chkNoUAC.Checked = Program.IsSkipUacRun();
+                mSuspendUpdate = false;
+            }
         }
 
         private void chkMsUpd_CheckedChanged(object sender, EventArgs e)
