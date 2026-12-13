@@ -25,6 +25,7 @@ namespace wumgr
         public static bool mConsole = false;
         public static string mVersion = "0.0";
         public static string mName = "Update Manager for Windows";
+        public const string mHomeUrl = "https://github.com/JKawmi/wumgr";
         private static string nTaskName = "WuMgrNoUAC";
         public static string appPath = "";
         public static string wrkPath = "";
@@ -68,7 +69,7 @@ namespace wumgr
             Translate.Load(IniReadValue("Options", "Lang", ""));
 
             AppLog Log = new AppLog();
-            AppLog.Line("{0}, Version v{1} by David Xanatos", mName, mVersion);
+            AppLog.Line("{0}, Version v{1}", mName, mVersion);
             AppLog.Line("This Tool is Open Source under the GNU General Public License, Version 3\r\n");
 
             ipc = new PipeIPC("wumgr_pipe");

@@ -118,7 +118,7 @@ namespace wumgr
             }
 
             if(!MiscFunc.IsRunningAsUwp())
-                this.Text = string.Format("{0} v{1} by David Xanatos", Program.mName, Program.mVersion);
+                this.Text = string.Format("{0} v{1}", Program.mName, Program.mVersion);
 
             Localize();
             // changed to high res option for high res DPI awareness
@@ -141,6 +141,18 @@ namespace wumgr
             logMenu.Items.Add(Translate.fmt("lbl_all"), null, (s, e) => logBox.SelectAll());
             logMenu.Opening += (s, e) => logCopy.Text = Translate.fmt(logBox.SelectionLength > 0 ? "lbl_copy" : "lbl_copy_all");
             logBox.ContextMenuStrip = logMenu;
+
+            // the gap above the log box works as a splitter to resize it
+            panelList.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left && OnLogSplitter(e.Y)) mLogDragOffset = logBox.Top - e.Y; };
+            panelList.MouseUp += (s, e) => mLogDragOffset = null;
+            panelList.SizeChanged += (s, e) => SetLogHeight((int)panelList.RowStyles[3].Height);
+            panelList.MouseLeave += (s, e) => { if (mLogDragOffset == null) panelList.Cursor = Cursors.Default; };
+            panelList.MouseMove += (s, e) => {
+                if (mLogDragOffset != null)
+                    SetLogHeight(panelList.ClientSize.Height - (e.Y + mLogDragOffset.Value) - logBox.Margin.Bottom);
+                else
+                    panelList.Cursor = OnLogSplitter(e.Y) ? Cursors.HSplit : Cursors.Default;
+            };
 
 
             agent = WuAgent.GetInstance();
@@ -471,6 +483,11 @@ namespace wumgr
             if (MiscFunc.parseInt(GetConfig("WindowMaximized", "0")) != 0)
                 this.WindowState = FormWindowState.Maximized;
 
+            int logHeight = MiscFunc.parseInt(GetConfig("LogHeight", "0"));
+            // not limited to the current size yet, the window gets its final size later; SizeChanged keeps it in range
+            if (logHeight > 0)
+                panelList.RowStyles[3].Height = LogicalToDeviceUnits(logHeight);
+
             string[] columns = GetConfig("Columns", "").Split('|');
             if (columns.Length == updateView.Columns.Count)
             {
@@ -493,8 +510,25 @@ namespace wumgr
             }
         }
 
+        private int? mLogDragOffset = null;
+
+        private bool OnLogSplitter(int y)
+        {
+            return y >= logBox.Top - logBox.Margin.Top - updateView.Margin.Bottom && y < logBox.Top;
+        }
+
+        // height of the log row in pixels, kept between a few lines and most of the list area
+        private void SetLogHeight(int height)
+        {
+            int min = LogicalToDeviceUnits(40);
+            int max = Math.Max(min, panelList.ClientSize.Height - LogicalToDeviceUnits(150));
+            panelList.RowStyles[3].Height = Math.Max(min, Math.Min(max, height));
+        }
+
         private void SaveLayout()
         {
+            SetConfig("LogHeight", ((int)panelList.RowStyles[3].Height * 96 / DeviceDpi).ToString());
+
             Rectangle rect = this.WindowState == FormWindowState.Normal ? this.Bounds : this.RestoreBounds;
             int dpi = DeviceDpi;
             SetConfig("WindowBounds", string.Format("{0},{1},{2},{3}", rect.X, rect.Y, rect.Width * 96 / dpi, rect.Height * 96 / dpi));
@@ -898,11 +932,12 @@ namespace wumgr
         private void menuAbout_Click(object Sender, EventArgs e)
         {
             string About = "";
-            About += "Author: \tDavid Xanatos\r\n";
+            About += "Original author: \tDavid Xanatos\r\n";
             About += "Licence: \tGNU General Public License v3\r\n";
             About += string.Format("Version: \t{0}\r\n", Program.mVersion);
             About += "\r\n";
-            About += "Source: \thttps://github.com/DavidXanatos/wumgr\r\n";
+            About += string.Format("Source: \t{0}\r\n", Program.mHomeUrl);
+            About += "Original: \thttps://github.com/DavidXanatos/wumgr\r\n";
             About += "\r\n";
             About += "Icons from: https://icons8.com/";
             MessageBox.Show(About, Program.mName);
@@ -1535,7 +1570,7 @@ namespace wumgr
             toolTip.SetToolTip(chkDark, Translate.fmt("tip_dark"));
 
             lblSupport.Text = Translate.fmt("lbl_support");
-            lblPatreon.Text = Translate.fmt("lbl_patreon");
+            lblPatreon.Text = Translate.fmt("lbl_github");
             //string cc = "";
             //toolTip.SetToolTip(lblPatreon, cc);
 
@@ -1579,7 +1614,7 @@ namespace wumgr
             toolTip.SetToolTip(btnHistory, Translate.fmt("tip_history"));
             toolTip.SetToolTip(chkAll, Translate.fmt("tip_all"));
             toolTip.SetToolTip(chkGrupe, Translate.fmt("tip_group"));
-            toolTip.SetToolTip(lblPatreon, "https://www.patreon.com/DavidXanatos");
+            toolTip.SetToolTip(lblPatreon, Program.mHomeUrl + "/releases");
             toolTip.SetToolTip(txtFilter, Translate.fmt("tip_filter"));
             toolTip.SetToolTip(btnSearchOff, Translate.fmt("tip_filter_off"));
             toolTip.SetToolTip(dlSource, Translate.fmt("tip_source"));
@@ -1697,7 +1732,8 @@ namespace wumgr
 
         private void lblPatreon_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            System.Diagnostics.Process.Start("https://www.patreon.com/DavidXanatos");
+            // the releases page, for new versions
+            System.Diagnostics.Process.Start(Program.mHomeUrl + "/releases");
         }
     }
 }
