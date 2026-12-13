@@ -2,6 +2,19 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [Unreleased]
+### Added
+- Dark mode; follows the Windows app theme automatically (Windows 10+), with a toggle checkbox to override it thx @revoconner
+- Tooltips for all controls (English only for now) thx @revoconner
+
+### Fixed
+- High DPI: the DpiAwareness setting added in 1.1 never took effect; it needs .NET Framework 4.7+ thx @revoconner
+- Non-ASCII text in translation INI files was garbled when the system locale differed from the language thx @Raymai97
+- Typos in comments thx @zolong1
+
+### Changed
+- Requires .NET Framework 4.8.1 (was 4.6.1)
+
 ## [1.1] - 2019-12-11
 ### Added
 - DpiAwareness
