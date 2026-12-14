@@ -154,6 +154,15 @@ namespace wumgr
             mStrings.Add("msg_ver_current", "Version {0} is the latest version");
             mStrings.Add("lbl_new_ver", "New version {0} available");
             mStrings.Add("msg_dl_refused", "Download failed: the server refused the download link (HTTP {0}). Links to drivers and some other updates expire. Download this update without 'Manual' download, or search again later.");
+            mStrings.Add("lbl_dl_cache", "Downloaded updates: {0}");
+            mStrings.Add("lbl_dl_cache_parts", "Windows {0}, WuMgr {1}");
+            mStrings.Add("btn_clean", "Clean up");
+            mStrings.Add("lbl_clean_running", "Cleaning up...");
+            mStrings.Add("msg_clean_ask", "Delete the downloaded update files? Windows downloads what it still needs again. The Windows Update service is stopped for a moment. The saved update list and the offline catalog (wsusscn2.cab) are kept.");
+            mStrings.Add("msg_clean_busy", "Wait until the search, download or install is finished.");
+            mStrings.Add("msg_clean_done", "Downloaded updates cleaned up, {0} freed");
+            mStrings.Add("msg_clean_in_use", "{0} files are in use and were left");
+            mStrings.Add("msg_clean_admin", "Only WuMgr's own download folder was cleaned up: Windows' download folder needs administrator rights");
             mStrings.Add("lbl_copy", "Copy");
             mStrings.Add("lbl_copy_all", "Copy Log");
             mStrings.Add("lbl_group", "Group Updates");

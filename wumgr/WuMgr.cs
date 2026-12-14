@@ -936,6 +936,43 @@ namespace wumgr
             return agent.TestWuAuServ();
         }
 
+        public bool IsAgentBusy()
+        {
+            return agent.IsBusy();
+        }
+
+        public Task<UpdateCache.Sizes> MeasureDownloadsAsync()
+        {
+            string path = agent.dlPath;
+            return Task.Run(() => UpdateCache.Measure(path));
+        }
+
+        // empties the folders of downloaded updates; Windows' own one needs administrator rights and the
+        // Windows Update service is stopped meanwhile, so WuMgr lets go of it like when the service is turned off
+        public async Task<UpdateCache.Result> CleanDownloadsAsync()
+        {
+            bool windows = MiscFunc.IsAdministrator();
+            bool wasActive = agent.IsActive();
+            if (windows && wasActive)
+                agent.UnInit();
+
+            string path = agent.dlPath;
+            UpdateCache.Result result = await Task.Run(() => UpdateCache.Clean(path, windows));
+
+            if (windows && wasActive)
+                agent.Init();
+
+            AppLog.Line(Translate.fmt("msg_clean_done", FileOps.FormatSize(result.Freed).Length > 0 ? FileOps.FormatSize(result.Freed) : "0 B"));
+            if (result.InUse > 0)
+                AppLog.Line(Translate.fmt("msg_clean_in_use", result.InUse));
+            if (result.Error != null)
+                AppLog.Line("Error: {0}", result.Error);
+            if (!windows)
+                AppLog.Line(Translate.fmt("msg_clean_admin"));
+            UpdateState();
+            return result;
+        }
+
         // turns the Windows Update service on or off, from the settings window
         public void SetWuAuServ(bool enable)
         {

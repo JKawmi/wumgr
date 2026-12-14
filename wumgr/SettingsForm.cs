@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace wumgr
@@ -20,6 +21,8 @@ namespace wumgr
         private Label lblLangNote;
         private CheckBox chkNewVersion;
         private Button btnClose;
+        private Label lblCache;
+        private Button btnClean;
 
         // the startup controls are the main window's own, borrowed while this window is open,
         // so they keep their behavior; this is where they go back to
@@ -100,6 +103,18 @@ namespace wumgr
                 chkWuAu.Checked = main.IsWuAuServEnabled(); // shows what the service really is, if it could not be changed
             };
             page.Controls.Add(chkWuAu);
+
+            // downloaded updates: their size, and a button that deletes them
+            TableLayoutPanel cache = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0, Px(8), 0, 0), Dock = DockStyle.Fill };
+            cache.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            cache.ColumnStyles.Add(new ColumnStyle());
+            page.Controls.Add(cache);
+            lblCache = new Label { Text = Translate.fmt("lbl_dl_cache", "..."), AutoSize = true, Anchor = AnchorStyles.Left, MaximumSize = new Size(width - Px(110), 0), Margin = Padding.Empty };
+            cache.Controls.Add(lblCache, 0, 0);
+            btnClean = new Button { Text = Translate.fmt("btn_clean"), AutoSize = true, MinimumSize = new Size(Px(88), 0), Anchor = AnchorStyles.Right, Margin = Padding.Empty, Enabled = false };
+            btnClean.Click += btnClean_Click;
+            cache.Controls.Add(btnClean, 1, 0);
+            Shown += async delegate { await ShowCacheSize(); };
 
             List<ToolStripMenuItem> tools = main.GetTools();
             if (tools.Count > 0)
@@ -197,6 +212,50 @@ namespace wumgr
                 dlLang.SelectedIndex = 0;
 
             chkNewVersion.Checked = MiscFunc.parseInt(mMain.GetConfig("CheckNewVersion", "0")) != 0;
+        }
+
+        private static string Size(long bytes)
+        {
+            string text = FileOps.FormatSize(bytes);
+            return text.Length > 0 ? text : "0 B";
+        }
+
+        private async Task ShowCacheSize()
+        {
+            UpdateCache.Sizes sizes = await mMain.MeasureDownloadsAsync();
+            if (IsDisposed)
+                return;
+            lblCache.Text = Translate.fmt("lbl_dl_cache", Size(sizes.Total)) + "\r\n" + Translate.fmt("lbl_dl_cache_parts", Size(sizes.Windows), Size(sizes.WuMgr));
+            btnClean.Enabled = sizes.Total > 0;
+        }
+
+        private async void btnClean_Click(object sender, EventArgs e)
+        {
+            if (mMain.IsAgentBusy())
+            {
+                MessageBox.Show(this, Translate.fmt("msg_clean_busy"), Program.mName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (MessageBox.Show(this, Translate.fmt("msg_clean_ask"), Program.mName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+
+            btnClean.Enabled = btnClose.Enabled = false;
+            lblCache.Text = Translate.fmt("lbl_clean_running");
+            Cursor = Cursors.WaitCursor;
+            try
+            {
+                await mMain.CleanDownloadsAsync();
+            }
+            finally
+            {
+                if (!IsDisposed)
+                {
+                    Cursor = Cursors.Default;
+                    btnClose.Enabled = true;
+                }
+            }
+            if (!IsDisposed)
+                await ShowCacheSize();
         }
 
         private void ApplyTheme()
