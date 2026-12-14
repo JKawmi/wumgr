@@ -870,7 +870,6 @@ namespace wumgr
             btnCancel.Visible = busy;
             progTotal.Visible = busy;
             lblStatus.Visible = busy;
-            ShowBusyRows(busy);
 
             bool isValid = agent.IsValid();
             bool isValid2 = isValid || chkManual.Checked;
@@ -1621,24 +1620,6 @@ namespace wumgr
             tableLayoutPanel7.ColumnStyles.Add(new ColumnStyle());
             tableLayoutPanel7.Controls.Add(lnkSettings, tableLayoutPanel7.ColumnCount - 1, 0);
             gbStartup.Visible = false;
-        }
-
-        // the progress bar and status rows below the tool buttons only take room while something runs
-        private float[] mBusyRows = null;
-
-        private void ShowBusyRows(bool busy)
-        {
-            if (mBusyRows == null)
-                mBusyRows = new float[] { tableLayoutPanel4.RowStyles[5].Height, tableLayoutPanel4.RowStyles[6].Height };
-            float height = busy ? mBusyRows[0] : 0;
-            if (tableLayoutPanel4.RowStyles[5].Height == height)
-                return;
-            tableLayoutPanel4.RowStyles[5].Height = height;
-            tableLayoutPanel4.RowStyles[6].Height = busy ? mBusyRows[1] : 0;
-            float total = 0;
-            foreach (RowStyle row in tableLayoutPanel4.RowStyles)
-                total += row.Height;
-            tableLayoutPanel4.Height = (int)total;
         }
 
         private SettingsForm mSettings = null;
