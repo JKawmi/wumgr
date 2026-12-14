@@ -1,31 +1,37 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
 using System.IO;
-using System.Linq;
 using System.Net;
-using System.Text;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 
 
+// downloads one file into a folder, reporting progress and the result on the thread that created the task
 class HttpTask
 {
-    //const int DefaultTimeout = 2 * 60 * 1000; // 2 minutes timeout
-    const int BUFFER_SIZE = 1024;
-    private byte[] BufferRead;
-    private HttpWebRequest request;
-    private HttpWebResponse response;
-    private Stream streamResponse;
-    private Stream streamWriter;
+    const int BUFFER_SIZE = 81920;
+
+    // one client for all downloads, so connections to the same server are reused
+    private static readonly HttpClient sClient = new HttpClient(new SocketsHttpHandler
+    {
+        ConnectTimeout = TimeSpan.FromSeconds(30),
+        AutomaticDecompression = DecompressionMethods.None,
+    })
+    {
+        Timeout = Timeout.InfiniteTimeSpan, // large updates take long; a stalled connection is caught by ReadTimeout below
+    };
+    internal static TimeSpan ReadTimeout = TimeSpan.FromMinutes(2); // settable for tests
+
     private Dispatcher mDispatcher;
+    private CancellationTokenSource mCancel;
     private string mUrl;
     private string mDlPath;
     private string mDlName;
-    private int mLength = -1;
-    private int mOffset = -1;
+    private long mLength = -1;
+    private long mOffset = -1;
     private bool Canceled = false;
     private DateTime lastTime;
+    private int mOldPercent = -1;
 
     public string DlPath { get { return mDlPath; } }
     public string DlName { get { return mDlName; } }
@@ -35,93 +41,141 @@ class HttpTask
         mUrl = Url;
         mDlPath = DlPath;
         mDlName = DlName;
-
-        BufferRead = null;
-        request = null;
-        response = null;
-        streamResponse = null;
-        streamWriter = null;
         mDispatcher = Dispatcher.CurrentDispatcher;
     }
-
-    // Abort the request if the timer fires.
-    /*private static void TimeoutCallback(object state, bool timedOut)
-    {
-        if (timedOut)
-        {
-            HttpWebRequest request = state as HttpWebRequest;
-            if (request != null)
-                request.Abort();
-        }
-    }*/
 
     public bool Start()
     {
         Canceled = false;
-        try
+        Uri uri;
+        if (!Uri.TryCreate(mUrl, UriKind.Absolute, out uri))
         {
-            // Create a HttpWebrequest object to the desired URL. 
-            request = (HttpWebRequest)WebRequest.Create(mUrl);
-            //myHttpWebRequest.AllowAutoRedirect = false;
-
-            /**
-                * If you are behind a firewall and you do not have your browser proxy setup
-                * you need to use the following proxy creation code.
-
-                // Create a proxy object.
-                WebProxy myProxy = new WebProxy();
-
-                // Associate a new Uri object to the _wProxy object, using the proxy address
-                // selected by the user.
-                myProxy.Address = new Uri("http://myproxy");
-
-
-                // Finally, initialize the Web request object proxy property with the _wProxy
-                // object.
-                myHttpWebRequest.Proxy=myProxy;
-                ***/
-
-            BufferRead = new byte[BUFFER_SIZE];
-            mOffset = 0;
-
-            // Start the asynchronous request.
-            IAsyncResult result = (IAsyncResult)request.BeginGetResponse(new AsyncCallback(RespCallback), this);
-
-            // this line implements the timeout, if there is a timeout, the callback fires and the request becomes aborted
-            //ThreadPool.RegisterWaitForSingleObject(result.AsyncWaitHandle, new WaitOrTimerCallback(TimeoutCallback), request, DefaultTimeout, true);          
-            return true;
+            Console.WriteLine("Invalid download url: {0}", mUrl);
+            return false;
         }
-        catch (Exception e)
-        {
-            Console.WriteLine("\nMain Exception raised!");
-            Console.WriteLine("\nMessage:{0}", e.Message);
-        }
-        return false;
+        mCancel = new CancellationTokenSource();
+        mOffset = 0;
+        Task.Run(() => RunAsync(uri, mCancel.Token));
+        return true;
     }
 
     public void Cancel()
     {
         Canceled = true;
-        if (request != null)
-            request.Abort();
+        mCancel?.Cancel();
+    }
+
+    private async Task RunAsync(Uri uri, CancellationToken cancel)
+    {
+        int Success = 0;
+        int ErrCode = 0;
+        Exception Error = null;
+        try
+        {
+            using (HttpResponseMessage response = await sClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancel))
+            {
+                Uri finalUri = response.RequestMessage?.RequestUri ?? uri; // after redirects
+                Console.WriteLine("The server at {0} returned {1}", finalUri, response.StatusCode);
+
+                if (mDlName == null)
+                    mDlName = Path.GetFileName(finalUri.AbsolutePath);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    // the server refused, but a file from an earlier download can still be used
+                    if (File.Exists(mDlPath + @"\" + mDlName))
+                        Success = 2;
+                    else
+                    {
+                        ErrCode = -2;
+                        Error = new HttpRequestException(string.Format("The server returned {0} {1}", (int)response.StatusCode, response.ReasonPhrase), null, response.StatusCode);
+                    }
+                }
+                else
+                {
+                    mLength = response.Content.Headers.ContentLength ?? -1;
+                    lastTime = response.Content.Headers.LastModified?.LocalDateTime ?? DateTime.Now;
+                    string cdName = response.Content.Headers.ContentDisposition?.FileNameStar ?? response.Content.Headers.ContentDisposition?.FileName;
+                    if (!string.IsNullOrEmpty(cdName) && mDlName == Path.GetFileName(finalUri.AbsolutePath))
+                        mDlName = Path.GetFileName(cdName.Trim('"'));
+
+                    FileInfo testInfo = new FileInfo(mDlPath + @"\" + mDlName);
+                    if (testInfo.Exists && testInfo.LastWriteTime == lastTime && testInfo.Length == mLength)
+                        Success = 2; // already downloaded
+                    else
+                    {
+                        if (!Directory.Exists(mDlPath))
+                            Directory.CreateDirectory(mDlPath);
+                        if (mDlName.Length == 0 || mDlName[0] == '?')
+                            mDlName = GetNextTempFile(mDlPath, "Download");
+
+                        ErrCode = -3; // from here on, a failure is a failed transfer
+                        using (Stream input = await response.Content.ReadAsStreamAsync(cancel))
+                        using (FileStream output = new FileStream(mDlPath + @"\" + mDlName + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None, BUFFER_SIZE, true))
+                            await CopyAsync(input, output, cancel);
+                        ErrCode = 0;
+                        Success = 1;
+                    }
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            if (ErrCode == 0)
+                ErrCode = -2;
+            if (!Canceled)
+            {
+                Error = e;
+                Console.WriteLine("Download exception: {0}", e.Message);
+            }
+        }
+
+        mDispatcher.Invoke(new Action(() => {
+            Finish(Success, ErrCode, Error);
+        }));
+    }
+
+    private async Task CopyAsync(Stream input, Stream output, CancellationToken cancel)
+    {
+        byte[] buffer = new byte[BUFFER_SIZE];
+        while (true)
+        {
+            int read;
+            // each read gets its own time limit, so a connection that stops sending does not hang forever
+            using (CancellationTokenSource readCancel = CancellationTokenSource.CreateLinkedTokenSource(cancel))
+            {
+                readCancel.CancelAfter(ReadTimeout);
+                try
+                {
+                    read = await input.ReadAsync(buffer, 0, buffer.Length, readCancel.Token);
+                }
+                catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+                {
+                    throw new TimeoutException("The server stopped sending data");
+                }
+            }
+            if (read == 0)
+                return;
+
+            await output.WriteAsync(buffer, 0, read, cancel);
+            mOffset += read;
+
+            int Percent = mLength > 0 ? (int)(100 * mOffset / mLength) : -1;
+            if (Percent != mOldPercent)
+            {
+                mOldPercent = Percent;
+                // waits for the window, so no progress arrives after Finished (UpdateDownloader clears its list there)
+                mDispatcher.Invoke(new Action(() => {
+                    Progress?.Invoke(this, new ProgressEventArgs(Percent));
+                }));
+            }
+        }
     }
 
     private void Finish(int Success, int ErrCode, Exception Error = null)
     {
-        // Release the HttpWebResponse resource.
-        if (response != null)
-        {
-            response.Close();
-            if (streamResponse != null)
-                streamResponse.Close();
-            if (streamWriter != null)
-                streamWriter.Close();
-
-        }
-        response = null;
-        request = null;
-        streamResponse = null;
-        BufferRead = null;
+        mCancel?.Dispose();
+        mCancel = null;
 
         if (Success == 1)
         {
@@ -160,163 +214,6 @@ class HttpTask
                 return baseName + "_" + i;
         }
         return baseName;
-    }
-
-    private static void RespCallback(IAsyncResult asynchronousResult)
-    {
-        int Success = 0;
-        int ErrCode = 0;
-        Exception Error = null;
-        HttpTask task = (HttpTask)asynchronousResult.AsyncState;
-        try
-        {
-            // State of request is asynchronous.
-            task.response = (HttpWebResponse)task.request.EndGetResponse(asynchronousResult);
-
-            ErrCode = (int)task.response.StatusCode;
-
-            Console.WriteLine("The server at {0} returned {1}", task.response.ResponseUri, task.response.StatusCode);
-
-            string fileName = Path.GetFileName(task.response.ResponseUri.ToString());
-            task.lastTime = DateTime.Now;
-
-            Console.WriteLine("With headers:");
-            foreach (string key in task.response.Headers.AllKeys)
-            {
-                Console.WriteLine("\t{0}:{1}", key, task.response.Headers[key]);
-
-                if (key.Equals("Content-Length", StringComparison.CurrentCultureIgnoreCase))
-                {
-                    task.mLength = int.Parse(task.response.Headers[key]);
-                }
-                else if (key.Equals("Content-Disposition", StringComparison.CurrentCultureIgnoreCase))
-                {
-                    string cd = task.response.Headers[key];
-                    fileName = cd.Substring(cd.IndexOf("filename=") + 9).Replace("\"", "");
-                }
-                else if (key.Equals("Last-Modified", StringComparison.CurrentCultureIgnoreCase))
-                {
-                    task.lastTime = DateTime.Parse(task.response.Headers[key]);
-                }
-            }
-
-            //Console.WriteLine(task.lastTime);
-
-            if (task.mDlName == null)
-                task.mDlName = fileName;
-
-            FileInfo testInfo = new FileInfo(task.mDlPath + @"\" + task.mDlName);
-            if (testInfo.Exists && testInfo.LastWriteTime == task.lastTime && testInfo.Length == task.mLength)
-            {
-                task.request.Abort();
-                Success = 2;
-            }
-            else
-            {
-                // prepare download filename
-                if (!Directory.Exists(task.mDlPath))
-                    Directory.CreateDirectory(task.mDlPath);
-                if (task.mDlName.Length == 0 || task.mDlName[0] == '?')
-                    task.mDlName = GetNextTempFile(task.mDlPath, "Download");
-
-                FileInfo info = new FileInfo(task.mDlPath + @"\" + task.mDlName + ".tmp");
-                if (info.Exists)
-                    info.Delete();
-
-                // Read the response into a Stream object.
-                task.streamResponse = task.response.GetResponseStream();
-
-                task.streamWriter = info.OpenWrite();
-
-                // Begin the Reading of the contents of the HTML page and print it to the console.
-                task.streamResponse.BeginRead(task.BufferRead, 0, BUFFER_SIZE, new AsyncCallback(ReadCallBack), task);
-                return;
-            }
-        }
-        catch (WebException e)
-        {
-            if (e.Response != null)
-            {
-                string fileName = Path.GetFileName(e.Response.ResponseUri.AbsolutePath.ToString());
-
-                if (task.mDlName == null)
-                    task.mDlName = fileName;
-
-                FileInfo testInfo = new FileInfo(task.mDlPath + @"\" + task.mDlName);
-                if (testInfo.Exists)
-                    Success = 2;
-            }
-
-            if(Success == 0)
-            {
-                ErrCode = -2;
-                Error = e;
-                Console.WriteLine("\nRespCallback Exception raised!");
-                Console.WriteLine("\nMessage:{0}", e.Message);
-                Console.WriteLine("\nStatus:{0}", e.Status);
-            }
-        }
-        catch (Exception e)
-        {
-            ErrCode = -2;
-            Error = e;
-            Console.WriteLine("\nRespCallback Exception raised!");
-            Console.WriteLine("\nMessage:{0}", e.Message);
-        }
-        task.mDispatcher.Invoke(new Action(() => {
-            task.Finish(Success, ErrCode, Error);
-        }));
-    }
-
-    private int mOldPercent = -1;
-
-    private static void ReadCallBack(IAsyncResult asyncResult)
-    {
-        int Success = 0;
-        int ErrCode = 0;
-        Exception Error = null;
-        HttpTask task = (HttpTask)asyncResult.AsyncState;
-        try
-        {
-            int read = task.streamResponse.EndRead(asyncResult);
-            // Read the HTML page and then print it to the console.
-            if (read > 0)
-            {
-                task.streamWriter.Write(task.BufferRead, 0, read);
-                task.mOffset += read;
-
-                int Percent = task.mLength > 0 ? (int)((Int64)100 * task.mOffset / task.mLength) : -1;
-                if (Percent != task.mOldPercent)
-                {
-                    task.mOldPercent = Percent;
-                    task.mDispatcher.Invoke(new Action(() => {
-                        task.Progress?.Invoke(task, new ProgressEventArgs(Percent));
-                    }));
-                }
-
-                // setup next read
-                task.streamResponse.BeginRead(task.BufferRead, 0, BUFFER_SIZE, new AsyncCallback(ReadCallBack), task);
-                return;
-            }
-            else
-            {
-                // this is done on finisch
-                //task.streamWriter.Close();
-                //task.streamResponse.Close();
-                Success = 1;
-            }
-
-        }
-        catch (Exception e)
-        {
-            ErrCode = -3;
-            Error = e;
-            Console.WriteLine("\nReadCallBack Exception raised!");
-            Console.WriteLine("\nMessage:{0}", e.Message);
-        }
-        task.mDispatcher.Invoke(new Action(() => {
-            task.Finish(Success, ErrCode, Error);
-        }));
     }
 
     public class FinishedEventArgs : EventArgs
