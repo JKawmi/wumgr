@@ -324,7 +324,7 @@ namespace wumgr
             InsertMenu(MenuHandle, 7, MF_BYPOSITION | MF_POPUP, (int)mToolsMenu.Handle, mToolsMenu.Text);
             InsertMenu(MenuHandle, 8, MF_BYPOSITION, MYMENU_ABOUT, menuAbout.Text);
 
-            AddSettingsButton();
+            AddSettingsLink();
 
             // the scroll bar theme is lost when a control recreates its handle
             updateView.HandleCreated += (s, e) => Theme.SetScrollBars(updateView);
@@ -503,8 +503,8 @@ namespace wumgr
 
             int logHeight = MiscFunc.parseInt(GetConfig("LogHeight", "0"));
             // not limited to the current size yet, the window gets its final size later; SizeChanged keeps it in range
-            if (logHeight > 0)
-                panelList.RowStyles[3].Height = LogicalToDeviceUnits(logHeight);
+            // a readable log by default (about 9 lines), and never smaller than about 5 lines
+            panelList.RowStyles[3].Height = LogicalToDeviceUnits(Math.Max(LogMinHeight, logHeight > 0 ? logHeight : 150));
 
             string[] columns = GetConfig("Columns", "").Split('|');
             if (columns.Length == updateView.Columns.Count)
@@ -536,9 +536,11 @@ namespace wumgr
         }
 
         // height of the log row in pixels, kept between a few lines and most of the list area
+        private const int LogMinHeight = 80;
+
         private void SetLogHeight(int height)
         {
-            int min = LogicalToDeviceUnits(40);
+            int min = LogicalToDeviceUnits(LogMinHeight);
             int max = Math.Max(min, panelList.ClientSize.Height - LogicalToDeviceUnits(150));
             panelList.RowStyles[3].Height = Math.Max(min, Math.Min(max, height));
         }
@@ -868,6 +870,7 @@ namespace wumgr
             btnCancel.Visible = busy;
             progTotal.Visible = busy;
             lblStatus.Visible = busy;
+            ShowBusyRows(busy);
 
             bool isValid = agent.IsValid();
             bool isValid2 = isValid || chkManual.Checked;
@@ -1602,20 +1605,40 @@ namespace wumgr
         [DllImport("User32.dll")]
         public static extern Int32 SetForegroundWindow(int hWnd);
 
-        // the Startup group lives in the settings window; the Options tab gets a button in its place
-        private Button btnSettings = null;
+        // WuMgr's own settings open from a link at the right end of the bar above the list;
+        // the Startup group lives in the settings window, so the Search tab only holds update options
+        private LinkLabel lnkSettings = null;
 
-        private void AddSettingsButton()
+        private void AddSettingsLink()
         {
-            btnSettings = new Button();
-            btnSettings.Text = Translate.fmt("btn_settings");
-            btnSettings.AutoSize = true;
-            // right below the options, as wide as the update source list above them
-            btnSettings.Location = new Point(dlSource.Left, chkMsUpd.Bottom + LogicalToDeviceUnits(12));
-            btnSettings.MinimumSize = new Size(dlSource.Width, 0);
-            btnSettings.Click += delegate { ShowSettings(); };
-            tabOptions.Controls.Add(btnSettings);
+            lnkSettings = new LinkLabel();
+            lnkSettings.Text = Translate.fmt("btn_settings");
+            lnkSettings.AutoSize = true;
+            lnkSettings.Anchor = lblPatreon.Anchor;
+            lnkSettings.Margin = lblPatreon.Margin;
+            lnkSettings.LinkClicked += delegate { ShowSettings(); };
+            tableLayoutPanel7.ColumnCount += 1;
+            tableLayoutPanel7.ColumnStyles.Add(new ColumnStyle());
+            tableLayoutPanel7.Controls.Add(lnkSettings, tableLayoutPanel7.ColumnCount - 1, 0);
             gbStartup.Visible = false;
+        }
+
+        // the progress bar and status rows below the tool buttons only take room while something runs
+        private float[] mBusyRows = null;
+
+        private void ShowBusyRows(bool busy)
+        {
+            if (mBusyRows == null)
+                mBusyRows = new float[] { tableLayoutPanel4.RowStyles[5].Height, tableLayoutPanel4.RowStyles[6].Height };
+            float height = busy ? mBusyRows[0] : 0;
+            if (tableLayoutPanel4.RowStyles[5].Height == height)
+                return;
+            tableLayoutPanel4.RowStyles[5].Height = height;
+            tableLayoutPanel4.RowStyles[6].Height = busy ? mBusyRows[1] : 0;
+            float total = 0;
+            foreach (RowStyle row in tableLayoutPanel4.RowStyles)
+                total += row.Height;
+            tableLayoutPanel4.Height = (int)total;
         }
 
         private SettingsForm mSettings = null;
@@ -1631,14 +1654,6 @@ namespace wumgr
             using (mSettings = new SettingsForm(this, chkAutoRun, dlAutoCheck, chkNoUAC))
                 mSettings.ShowDialog(this);
             mSettings = null;
-        }
-
-        public string DarkModeText { get { return chkDark.Text; } }
-
-        public void SetDarkMode(bool dark)
-        {
-            chkDark.Checked = dark;
-            chkDark_Click(null, null);
         }
 
         public void SetCheckNewVersion(bool enable)

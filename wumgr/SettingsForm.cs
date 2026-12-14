@@ -18,7 +18,6 @@ namespace wumgr
 
         private ComboBox dlLang;
         private Label lblLangNote;
-        private CheckBox chkDark;
         private CheckBox chkNewVersion;
         private Button btnClose;
 
@@ -78,8 +77,6 @@ namespace wumgr
             lblLangNote = new Label { Text = Translate.fmt("lbl_lang_restart"), AutoSize = true, MaximumSize = new Size(width, 0), Margin = new Padding(0, Px(4), 0, Px(10)) };
             page.Controls.Add(lblLangNote);
 
-            chkDark = new CheckBox { Text = main.DarkModeText.Replace("&", ""), AutoSize = true, Margin = new Padding(0, 0, 0, Px(6)) };
-            page.Controls.Add(chkDark);
             chkNewVersion = new CheckBox { Text = Translate.fmt("menu_new_ver"), AutoSize = true, Margin = Padding.Empty };
             page.Controls.Add(chkNewVersion);
 
@@ -104,7 +101,6 @@ namespace wumgr
             LoadValues();
 
             dlLang.SelectedIndexChanged += delegate { main.SetConfig("Lang", ((LangItem)dlLang.SelectedItem).Code); };
-            chkDark.Click += delegate { main.SetDarkMode(chkDark.Checked); ApplyTheme(); };
             chkNewVersion.Click += delegate { main.SetCheckNewVersion(chkNewVersion.Checked); };
 
             ApplyTheme();
@@ -156,7 +152,6 @@ namespace wumgr
             if (dlLang.SelectedIndex < 0)
                 dlLang.SelectedIndex = 0;
 
-            chkDark.Checked = Theme.Dark;
             chkNewVersion.Checked = MiscFunc.parseInt(mMain.GetConfig("CheckNewVersion", "0")) != 0;
         }
 

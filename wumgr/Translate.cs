@@ -106,7 +106,7 @@ namespace wumgr
             mStrings.Add("tip_lnk", "Get Links");
             mStrings.Add("tip_rem", "Uninstall");
             mStrings.Add("tip_cancel", "Cancel");
-            mStrings.Add("lbl_opt", "Options");
+            mStrings.Add("lbl_opt", "Search");
             mStrings.Add("lbl_au", "Auto Update");
             mStrings.Add("lbl_off", "Offline Mode");
             mStrings.Add("lbl_dl", "Download wsusscn2.cab");
@@ -141,9 +141,9 @@ namespace wumgr
             mStrings.Add("tip_defer", "How long after its release an update is held back");
             mStrings.Add("tip_defer_defs", "Definition updates, like those for Microsoft Defender, are never deferred");
             mStrings.Add("stat_deferred", "Deferred until {0}");
-            mStrings.Add("msg_no_uac_folder", "\"{0}\" is only available when WuMgr is in Program Files.\r\n\r\nIn any other folder, every program you run could replace wumgr.exe and would then be started with administrator rights without asking.");
+            mStrings.Add("msg_no_uac_folder", "\"{0}\" only works when WuMgr is installed in Program Files, for example in C:\\Program Files\\WuMgr.\r\n\r\nIt starts WuMgr with administrator rights without the usual Windows prompt. In any other folder, a harmful program could replace wumgr.exe and would then get those rights without anyone being asked.");
             mStrings.Add("menu_settings", "&Settings...");
-            mStrings.Add("btn_settings", "Settings...");
+            mStrings.Add("btn_settings", "Settings");
             mStrings.Add("lbl_settings", "Settings");
             mStrings.Add("lbl_general", "General");
             mStrings.Add("lbl_lang", "Language:");
