@@ -102,7 +102,7 @@ namespace wumgr
                 }
                 finally
                 {
-                    if (null != ip) Marshal.FreeHGlobal(ip);
+                    if (ip != IntPtr.Zero) Marshal.FreeHGlobal(ip);
                 }
             }
         }
@@ -145,7 +145,7 @@ namespace wumgr
                 }
                 finally
                 {
-                    if (null != ip) Marshal.FreeHGlobal(ip);
+                    if (ip != IntPtr.Zero) Marshal.FreeHGlobal(ip);
                 }
             }
         }

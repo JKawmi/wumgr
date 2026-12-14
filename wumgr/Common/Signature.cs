@@ -19,7 +19,10 @@ static class Signature
 
         try
         {
+            // obsolete for loading certificates in general, but the only way to read the Authenticode signer of a file
+#pragma warning disable SYSLIB0057
             X509Certificate2 cert = new X509Certificate2(X509Certificate.CreateFromSignedFile(path));
+#pragma warning restore SYSLIB0057
             // the organization of the signing certificate, the chain to a trusted root was checked above
             if (!Regex.IsMatch(cert.Subject, @"(^|,\s*)O=Microsoft Corporation(\s*,|$)"))
             {

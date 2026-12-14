@@ -5,7 +5,6 @@ using System.Text;
 using System.Threading.Tasks;
 using WUApiLib;//this is required to use the Interfaces given by microsoft. 
 using System.Threading;
-using System.Windows.Threading;
 using System.IO;
 using System.Net;
 using System.ComponentModel;
