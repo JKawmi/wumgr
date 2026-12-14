@@ -2,7 +2,7 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
-## [Unreleased]
+## [1.5] - 2026-12-14
 ### Changed
 - WuMgr is a single file: the translations are built into wumgr.exe and wumgr.exe.config is no longer needed. A Translation.ini next to wumgr.exe still overrides single texts, for translators
 - No Translation.ini is written next to wumgr.exe any more
