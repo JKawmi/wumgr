@@ -1,18 +1,14 @@
 # To do
 
-## Command-line mode (upstream issue 53)
+## Unattended run with WuMgr's rules (low priority, upstream issue 53)
 
-Run WuMgr from scripts or Task Scheduler, without the window.
+A full command line was dropped: PSWindowsUpdate already does search, install, hide, uninstall, history and remote PCs from PowerShell, through the same Windows Update interface. Only worth building if someone asks for it.
 
-- [ ] `wumgr -cli <command>`: `search`, `list`, `download`, `install`, `hide`, `unhide`, `uninstall`
-- [ ] Choose updates with `--kb KB5012170,...`, `--all` or `--category <name>`
-- [ ] Options: `--offline`, `--manual` (download and install without Windows Update), `--json`
-- [ ] Output as text, or JSON with `--json`
-- [ ] Exit codes: 0 = done, 1 = failed, 2 = reboot needed, 3 = nothing to do
-- [ ] `WuAgent` already works without the window; it needs a loop that waits for its background callbacks, and `WinConsole` to attach to the terminal
-- [ ] Keep the window code unchanged
-- Effort: about a day, plus testing as administrator
-
+What would be unique: one run, e.g. from Task Scheduler, that applies WuMgr's own rules without the window:
+- [ ] Search, then install everything that is not deferred, blacklisted (`Updates.ini`) or hidden; optionally only pre-selected updates
+- [ ] Honors the manual download/install mode with its Microsoft signature check
+- [ ] Writes the log to a file; exit codes 0 = done, 1 = failed, 2 = reboot needed, 3 = nothing to do
+- Builds on the existing `-update` switch; `WuAgent` already works without the window
 ## Installer and winget (upstream issue 50)
 
 1. [ ] Build releases with GitHub Actions instead of locally, so every release zip is reproducible
@@ -50,7 +46,7 @@ What it would cost:
 - The Windows Update and Task Scheduler APIs are available in `windows-rs`, so the engine itself is doable
 - Fewer potential contributors; the current code is C#
 
-If it is ever done: start with the command-line mode as a separate Rust tool, and keep the window in C#.
+If it is ever done: start with a small separate tool, and keep the window in C#.
 
 ## Features
 
