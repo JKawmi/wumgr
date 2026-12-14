@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.ServiceProcess;
 
-// the folders downloaded updates are kept in, and emptying them; run off the window thread, it can take a while
+// the folders downloaded updates are kept in and emptying them, and resetting Windows Update's database;
+// run off the window thread, it can take a while
 public static class UpdateCache
 {
     // Windows' own download cache; the Windows Update and BITS services keep files in it open
@@ -39,47 +40,86 @@ public static class UpdateCache
         Result result = new Result();
         long before = FolderSize(wumgrPath, true) + (windows ? FolderSize(WindowsPath, false) : 0);
 
-        DeleteContents(wumgrPath, true, result);
-
         if (windows && Directory.Exists(WindowsPath))
-        {
-            List<ServiceController> stopped = new List<ServiceController>();
-            try
-            {
-                foreach (string name in Services)
-                {
-                    ServiceController svc = new ServiceController(name);
-                    if (svc.Status != ServiceControllerStatus.Stopped)
-                    {
-                        if (svc.Status != ServiceControllerStatus.StopPending)
-                            svc.Stop();
-                        svc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(30));
-                        stopped.Add(svc);
-                    }
-                    else
-                        svc.Close();
-                }
-                DeleteContents(WindowsPath, false, result);
-            }
-            catch (Exception err)
-            {
-                result.Error = err.Message;
-            }
-            finally
-            {
-                // only what was running before is started again, a service turned off stays off
-                foreach (ServiceController svc in stopped)
-                {
-                    try { svc.Start(); }
-                    catch (Exception err) { result.Error = string.Format("{0} could not be started again: {1}", svc.ServiceName, err.Message); }
-                    svc.Close();
-                }
-            }
-        }
+            WithServicesStopped(result, r => DeleteContents(WindowsPath, false, r));
+
+        // after Windows' folder: the retries there count the files in use anew
+        DeleteContents(wumgrPath, true, result);
 
         long after = FolderSize(wumgrPath, true) + (windows ? FolderSize(WindowsPath, false) : 0);
         result.Freed = Math.Max(0, before - after);
         return result;
+    }
+
+    // Windows Update's database: the update history, hidden updates, registered update services
+    public static string DataStorePath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"SoftwareDistribution\DataStore"); } }
+    static string ReportingLogPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"SoftwareDistribution\ReportingEvents.log"); } }
+
+    // deletes Windows Update's database, which it builds again on the next search; needs administrator rights
+    public static Result ResetHistory()
+    {
+        Result result = new Result();
+        WithServicesStopped(result, r =>
+        {
+            DeleteContents(DataStorePath, false, r);
+            if (File.Exists(ReportingLogPath))
+            {
+                try { File.Delete(ReportingLogPath); }
+                catch { r.InUse++; }
+            }
+        });
+        return result;
+    }
+
+    // runs work with the Windows Update and BITS services stopped, and starts again the ones that were running;
+    // Windows can start the update service again by itself meanwhile, so when files were still in use
+    // the services are stopped once more and the work repeated, up to 3 times
+    static void WithServicesStopped(Result result, Action<Result> work)
+    {
+        HashSet<string> wasRunning = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            for (int attempt = 1; attempt <= 3; attempt++)
+            {
+                foreach (string name in Services)
+                {
+                    using (ServiceController svc = new ServiceController(name))
+                    {
+                        if (svc.Status == ServiceControllerStatus.Stopped)
+                            continue;
+                        if (attempt == 1)
+                            wasRunning.Add(name);
+                        if (svc.Status != ServiceControllerStatus.StopPending)
+                            svc.Stop();
+                        svc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(30));
+                    }
+                }
+                result.InUse = 0;
+                work(result);
+                if (result.InUse == 0)
+                    break;
+            }
+        }
+        catch (Exception err)
+        {
+            result.Error = err.Message;
+        }
+        finally
+        {
+            // only what was running before is started again, a service turned off stays off
+            foreach (string name in wasRunning)
+            {
+                try
+                {
+                    using (ServiceController svc = new ServiceController(name))
+                    {
+                        if (svc.Status == ServiceControllerStatus.Stopped)
+                            svc.Start();
+                    }
+                }
+                catch (Exception err) { result.Error = string.Format("{0} could not be started again: {1}", name, err.Message); }
+            }
+        }
     }
 
     static bool IsKept(string path, bool top, bool wumgr)

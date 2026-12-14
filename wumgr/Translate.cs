@@ -163,6 +163,12 @@ namespace wumgr
             mStrings.Add("msg_clean_done", "Downloaded updates cleaned up, {0} freed");
             mStrings.Add("msg_clean_in_use", "{0} files are in use and were left");
             mStrings.Add("msg_clean_admin", "Only WuMgr's own download folder was cleaned up: Windows' download folder needs administrator rights");
+            mStrings.Add("lbl_reset_hist", "Update history: {0} entries");
+            mStrings.Add("btn_reset_hist", "Reset");
+            mStrings.Add("lbl_reset_running", "Resetting...");
+            mStrings.Add("msg_reset_ask", "Reset Windows Update's database? This deletes the update history, in WuMgr and in Windows' settings. Hidden updates are shown again, and the next search takes longer while Windows builds the database again. Installed updates stay installed. The Windows Update service is stopped for a moment.");
+            mStrings.Add("msg_reset_done", "Update history reset; the next search builds Windows Update's database again");
+            mStrings.Add("msg_reset_admin", "Resetting the update history needs administrator rights");
             mStrings.Add("lbl_copy", "Copy");
             mStrings.Add("lbl_copy_all", "Copy Log");
             mStrings.Add("lbl_group", "Group Updates");

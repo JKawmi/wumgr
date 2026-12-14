@@ -976,6 +976,34 @@ namespace wumgr
             return result;
         }
 
+        public int HistoryCount { get { return agent.mUpdateHistory.Count; } }
+
+        // deletes Windows Update's database with the update history; it also holds the hidden updates and the
+        // registered update services, so Microsoft Update is registered again when it was before
+        public async Task<UpdateCache.Result> ResetHistoryAsync()
+        {
+            bool wasActive = agent.IsActive();
+            bool msUpdate = wasActive && agent.TestService(WuAgent.MsUpdGUID);
+            if (wasActive)
+                agent.UnInit();
+
+            UpdateCache.Result result = await Task.Run(() => UpdateCache.ResetHistory());
+
+            if (wasActive && agent.Init() && msUpdate && !agent.TestService(WuAgent.MsUpdGUID))
+                agent.EnableService(WuAgent.MsUpdGUID, true);
+
+            if (result.Error != null)
+                AppLog.Line("Error: {0}", result.Error);
+            if (result.InUse > 0)
+                AppLog.Line(Translate.fmt("msg_clean_in_use", result.InUse));
+            if (result.Error == null && result.InUse == 0)
+                AppLog.Line(Translate.fmt("msg_reset_done"));
+            UpdateCounts();
+            LoadList();
+            UpdateState();
+            return result;
+        }
+
         // turns the Windows Update service on or off, from the settings window
         public void SetWuAuServ(bool enable)
         {

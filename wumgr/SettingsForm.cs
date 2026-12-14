@@ -26,6 +26,8 @@ namespace wumgr
         private LinkLabel lnkCacheParts; // its own label: a line break inside a LinkLabel shifts the links
         private ToolTip mToolTip = new ToolTip();
         private Button btnClean;
+        private Label lblHistory;
+        private Button btnReset;
 
         // the startup controls are the main window's own, borrowed while this window is open,
         // so they keep their behavior; this is where they go back to
@@ -122,6 +124,20 @@ namespace wumgr
             cache.Controls.Add(btnClean, 1, 0);
             cache.SetRowSpan(btnClean, 2);
             Shown += async delegate { await ShowCacheSize(); };
+
+            // the update history: how many entries, and a button that resets Windows Update's database
+            TableLayoutPanel history = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0, Px(8), 0, 0), Dock = DockStyle.Fill };
+            history.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            history.ColumnStyles.Add(new ColumnStyle());
+            page.Controls.Add(history);
+            lblHistory = new Label { Text = Translate.fmt("lbl_reset_hist", main.HistoryCount), AutoSize = true, Anchor = AnchorStyles.Left, MaximumSize = new Size(width - Px(110), 0), Margin = Padding.Empty };
+            history.Controls.Add(lblHistory, 0, 0);
+            btnReset = new Button { Text = Translate.fmt("btn_reset_hist"), AutoSize = true, MinimumSize = new Size(Px(88), 0), Anchor = AnchorStyles.Right, Margin = Padding.Empty };
+            btnReset.Enabled = MiscFunc.IsAdministrator();
+            if (!btnReset.Enabled)
+                mToolTip.SetToolTip(lblHistory, Translate.fmt("msg_reset_admin"));
+            btnReset.Click += btnReset_Click;
+            history.Controls.Add(btnReset, 1, 0);
 
             List<ToolStripMenuItem> tools = main.GetTools();
             if (tools.Count > 0)
@@ -274,6 +290,36 @@ namespace wumgr
                 {
                     Cursor = Cursors.Default;
                     btnClose.Enabled = true;
+                }
+            }
+            if (!IsDisposed)
+                await ShowCacheSize();
+        }
+
+        private async void btnReset_Click(object sender, EventArgs e)
+        {
+            if (mMain.IsAgentBusy())
+            {
+                MessageBox.Show(this, Translate.fmt("msg_clean_busy"), Program.mName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (MessageBox.Show(this, Translate.fmt("msg_reset_ask"), Program.mName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
+
+            btnReset.Enabled = btnClean.Enabled = btnClose.Enabled = false;
+            lblHistory.Text = Translate.fmt("lbl_reset_running");
+            Cursor = Cursors.WaitCursor;
+            try
+            {
+                await mMain.ResetHistoryAsync();
+            }
+            finally
+            {
+                if (!IsDisposed)
+                {
+                    Cursor = Cursors.Default;
+                    btnClose.Enabled = btnReset.Enabled = true;
+                    lblHistory.Text = Translate.fmt("lbl_reset_hist", mMain.HistoryCount);
                 }
             }
             if (!IsDisposed)
