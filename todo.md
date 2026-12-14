@@ -55,6 +55,10 @@ If it is ever done: start with a small separate tool, and keep the window in C#.
 - [ ] Show download and install progress with speed (upstream issue 69); the progress callbacks already exist
 - [ ] Scheduled install: install the selected updates at a set time or when the PC is idle
 - [ ] Use Windows' own "pause updates" setting, next to Defer
+- [ ] Clean up downloaded updates with one click, e.g. a button in the Tools section of the settings window that shows how much space each folder takes:
+  - Windows' download cache, `C:\Windows\SoftwareDistribution\Download`: stop the Windows Update and BITS services, empty the folder, start them again; also the usual fix for downloads that are stuck or fail
+  - WuMgr's own `Updates` folder next to the exe, filled by the manual download/install mode
+  - Not while a search, download or install is running; needs administrator rights
 
 ## Maintenance
 
