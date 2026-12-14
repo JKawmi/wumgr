@@ -806,7 +806,11 @@ namespace wumgr
                 item.Group = lvg;
                 items.Add(item);
             }
+            // items added already checked raise ItemChecked while the list is half filled, with null entries in Items
+            ignoreChecks = true;
             updateView.Items.AddRange(items.ToArray());
+            ignoreChecks = false;
+            UpdateSelectAll();
 
             // Note: this has caused issues in the past
             //updateView.SetGroupState(ListViewGroupState.Collapsible);
@@ -1861,7 +1865,7 @@ namespace wumgr
 
         private bool IsDeferredItem(ListViewItem item)
         {
-            return CurrentList == UpdateLists.PendingUpdates && item.Tag is MsUpdate && IsDeferred((MsUpdate)item.Tag);
+            return item != null && CurrentList == UpdateLists.PendingUpdates && item.Tag is MsUpdate && IsDeferred((MsUpdate)item.Tag);
         }
 
         private void chkAll_CheckedChanged(object sender, EventArgs e)
@@ -1885,6 +1889,12 @@ namespace wumgr
             if (ignoreChecks)
                 return;
 
+            UpdateSelectAll();
+        }
+
+        // the Select All box shows whether none, some or all selectable updates are checked
+        private void UpdateSelectAll()
+        {
             ignoreChecks = true;
 
             int selectable = updateView.Items.Cast<ListViewItem>().Count(item => !IsDeferredItem(item));
