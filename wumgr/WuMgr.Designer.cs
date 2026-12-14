@@ -35,7 +35,6 @@
             this.notifyIcon = new System.Windows.Forms.NotifyIcon(this.components);
             this.panelList = new System.Windows.Forms.TableLayoutPanel();
             this.tableLayoutPanel7 = new System.Windows.Forms.TableLayoutPanel();
-            this.lblSupport = new System.Windows.Forms.LinkLabel();
             this.chkGrupe = new System.Windows.Forms.CheckBox();
             this.chkAll = new System.Windows.Forms.CheckBox();
             this.lblPatreon = new System.Windows.Forms.LinkLabel();
@@ -162,13 +161,11 @@
             this.tableLayoutPanel7.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.tableLayoutPanel7.ColumnCount = 5;
+            this.tableLayoutPanel7.ColumnCount = 4;
             this.tableLayoutPanel7.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
             this.tableLayoutPanel7.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
             this.tableLayoutPanel7.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
             this.tableLayoutPanel7.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-            this.tableLayoutPanel7.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-            this.tableLayoutPanel7.Controls.Add(this.lblSupport, 4, 0);
             this.tableLayoutPanel7.Controls.Add(this.chkDark, 3, 0);
             this.tableLayoutPanel7.Controls.Add(this.chkGrupe, 1, 0);
             this.tableLayoutPanel7.Controls.Add(this.chkAll, 0, 0);
@@ -180,19 +177,6 @@
             this.tableLayoutPanel7.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.tableLayoutPanel7.Size = new System.Drawing.Size(495, 20);
             this.tableLayoutPanel7.TabIndex = 5;
-            // 
-            // lblSupport
-            // 
-            this.lblSupport.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
-            this.lblSupport.AutoSize = true;
-            this.lblSupport.Location = new System.Drawing.Point(423, 5);
-            this.lblSupport.Name = "lblSupport";
-            this.lblSupport.Size = new System.Drawing.Size(69, 13);
-            this.lblSupport.TabIndex = 0;
-            this.lblSupport.TabStop = true;
-            this.lblSupport.Text = "Support URL";
-            this.lblSupport.Visible = false;
-            this.lblSupport.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.lblSupport_LinkClicked);
             // 
             // chkGrupe
             // 
@@ -271,7 +255,6 @@
             this.updateView.View = System.Windows.Forms.View.Details;
             this.updateView.ColumnClick += new System.Windows.Forms.ColumnClickEventHandler(this.updateView_ColumnClick);
             this.updateView.ItemChecked += new System.Windows.Forms.ItemCheckedEventHandler(this.updateView_ItemChecked);
-            this.updateView.SelectedIndexChanged += new System.EventHandler(this.updateView_SelectedIndexChanged);
             // 
             // columnHeader1
             // 
@@ -1066,7 +1049,6 @@
         private System.Windows.Forms.TableLayoutPanel tableLayoutPanel1;
         private System.Windows.Forms.RichTextBox logBox;
         private System.Windows.Forms.TableLayoutPanel tableLayoutPanel7;
-        private System.Windows.Forms.LinkLabel lblSupport;
         private System.Windows.Forms.CheckBox chkHideWU;
         private ListViewExtended updateView;
         private System.Windows.Forms.ColumnHeader columnHeader1;

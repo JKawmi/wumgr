@@ -4,12 +4,16 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 ### Fixed
+- Crash in 1.6 when clicking "Visit WuMgr on GitHub" or the new version link
 - Downloads of files over 2 GB failed
 - A download from a server that stopped sending hung forever; it now fails after 2 minutes
 
 ### Changed
 - Downloads use the current .NET web client and read in larger blocks
 - When a server refuses a manual download (often an expired link to a driver), the log says so and suggests downloading without 'Manual' mode, instead of showing the error text
+
+### Removed
+- The "Support URL" link to the Microsoft support page of the selected update
 
 ## [1.6] - 2026-12-14
 ### Changed

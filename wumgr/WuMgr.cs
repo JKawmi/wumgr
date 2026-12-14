@@ -786,8 +786,6 @@ namespace wumgr
             LoadList();
 
             UpdateState();
-
-            lblSupport.Visible = false;
         }
 
         private void UpdateState()
@@ -1480,29 +1478,6 @@ namespace wumgr
             GPO.SetStoreAU(chkStore.Checked);
         }
 
-        private void updateView_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            lblSupport.Visible = false;
-            if (updateView.SelectedItems.Count == 1)
-            {
-                MsUpdate Update = (MsUpdate)updateView.SelectedItems[0].Tag;
-                if (Update.KB != null && Update.KB.Length > 2)
-                {
-                    lblSupport.Links[0].LinkData = "https://support.microsoft.com/help/" + Update.KB.Substring(2);
-                    lblSupport.Links[0].Visited = false;
-                    lblSupport.Visible = true;
-                    toolTip.SetToolTip(lblSupport, lblSupport.Links[0].LinkData.ToString());
-                }
-            }
-        }
-
-        private void lblSupport_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
-        {
-            string target = e.Link.LinkData as string;
-            System.Diagnostics.Process.Start(target);
-        }
-
-
         public string GetConfig(string name, string def = "")
         {
             return Program.IniReadValue("Options", name, def);
@@ -1646,7 +1621,6 @@ namespace wumgr
             chkDark.Text = Translate.fmt("lbl_dark");
             toolTip.SetToolTip(chkDark, Translate.fmt("tip_dark"));
 
-            lblSupport.Text = Translate.fmt("lbl_support");
             lblPatreon.Text = Translate.fmt("lbl_github");
             //string cc = "";
             //toolTip.SetToolTip(lblPatreon, cc);
@@ -1833,7 +1807,7 @@ namespace wumgr
         private void lblPatreon_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
             // the releases page, for new versions
-            System.Diagnostics.Process.Start(Program.mHomeUrl + "/releases");
+            Program.OpenUrl(Program.mHomeUrl + "/releases");
         }
     }
 }

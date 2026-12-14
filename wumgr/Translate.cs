@@ -97,7 +97,6 @@ namespace wumgr
             mStrings.Add("col_date", "Date");
             mStrings.Add("col_site", "Size");
             mStrings.Add("col_stat", "State");
-            mStrings.Add("lbl_support", "Support Url");
             mStrings.Add("lbl_search", "Search filter:");
             mStrings.Add("tip_search", "Search");
             mStrings.Add("tip_inst", "Install");
