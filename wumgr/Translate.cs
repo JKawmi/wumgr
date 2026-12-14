@@ -154,6 +154,7 @@ namespace wumgr
             mStrings.Add("msg_new_ver", "{0} version {1} is available");
             mStrings.Add("msg_ver_current", "Version {0} is the latest version");
             mStrings.Add("lbl_new_ver", "New version {0} available");
+            mStrings.Add("msg_dl_refused", "Download failed: the server refused the download link (HTTP {0}). Links to drivers and some other updates expire. Download this update without 'Manual' download, or search again later.");
             mStrings.Add("lbl_copy", "Copy");
             mStrings.Add("lbl_copy_all", "Copy Log");
             mStrings.Add("lbl_group", "Group Updates");
@@ -228,8 +229,9 @@ namespace wumgr
         {
             try
             {
-                string str = id;
-                mStrings.TryGetValue(id, out str);
+                string str;
+                if (!mStrings.TryGetValue(id, out str))
+                    return id; // a text missing from the list above
                 return string.Format(str, args);
             }
             catch
