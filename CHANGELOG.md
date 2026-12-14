@@ -9,6 +9,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Changed
 - Downloads use the current .NET web client and read in larger blocks
+- When a server refuses a manual download (often an expired link to a driver), the log says so and suggests downloading without 'Manual' mode, instead of showing the error text
 
 ## [1.6] - 2026-12-14
 ### Changed

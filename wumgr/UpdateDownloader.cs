@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -104,7 +105,12 @@ namespace wumgr
                 Task Download = mDownloads[mCurrentTask];
                 if (!args.Success)
                 {
-                    AppLog.Line("Download failed: {0}", args.GetError());
+                    // a refused link, e.g. an expired one for a driver, gets a hint instead of the exception text
+                    HttpRequestException refused = args.Error as HttpRequestException;
+                    if (refused != null && (refused.StatusCode == HttpStatusCode.Forbidden || refused.StatusCode == HttpStatusCode.NotFound || refused.StatusCode == HttpStatusCode.Gone))
+                        AppLog.Line(Translate.fmt("msg_dl_refused", (int)refused.StatusCode));
+                    else
+                        AppLog.Line("Download failed: {0}", args.GetError());
                     if (mCurTask.DlName != null && File.Exists(mCurTask.DlPath + @"\" + mCurTask.DlName))
                         AppLog.Line("An older version is present and will be used.");
                     else
