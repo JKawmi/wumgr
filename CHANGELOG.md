@@ -2,6 +2,10 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [1.3.1] - 2026-12-14
+### Fixed
+- Crash (NullReferenceException in IsDeferredItem) when a list was shown again with updates already checked
+
 ## [1.3] - 2026-12-13
 ### Added
 - Update deferral: a new Defer tab holds back updates for 3 to 30 days after their release; deferred updates are greyed out, skipped by Select All and not announced. Definition updates are not deferred by default
