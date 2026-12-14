@@ -2,6 +2,13 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [1.6] - 2026-12-14
+### Changed
+- WuMgr runs on .NET 10 instead of .NET Framework, in two downloads: wumgr.exe (under 1 MB) needs the .NET 10 Desktop Runtime and offers to download it when it is missing; wumgr-full.exe (about 47 MB) has the runtime built in and runs on any 64-bit Windows 10 or 11
+- Sharp on every screen: the window follows the scaling of the screen it is on
+- Tools are in the settings window: the Windows Update service is a checkbox there, and entries of a Tools folder next to wumgr.exe are buttons
+- About is a link in the settings window
+- The title bar menu has only the Windows entries again, and the tray menu has Settings, About and Exit
 ## [1.5] - 2026-12-14
 ### Changed
 - WuMgr is a single file: the translations are built into wumgr.exe and wumgr.exe.config is no longer needed. A Translation.ini next to wumgr.exe still overrides single texts, for translators
