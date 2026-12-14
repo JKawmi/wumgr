@@ -936,6 +936,9 @@ namespace wumgr
             return agent.TestWuAuServ();
         }
 
+        // WuMgr's folder of downloaded updates
+        public string DownloadPath { get { return agent.dlPath; } }
+
         public bool IsAgentBusy()
         {
             return agent.IsBusy();

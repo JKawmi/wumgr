@@ -36,7 +36,7 @@ namespace wumgr
         private static string GetINIPath() { return wrkPath + @"\wumgr.ini"; }
         public static string GetToolsPath() { return appPath + @"\Tools"; }
 
-        // opens a web page in the default browser; on .NET 10 Process.Start only does that with UseShellExecute
+        // opens a web page in the default browser, or a folder in Explorer; on .NET 10 Process.Start only does that with UseShellExecute
         public static void OpenUrl(string url)
         {
             try

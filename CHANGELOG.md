@@ -4,7 +4,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 ### Added
-- Clean up downloaded updates from the settings window (Tools): shows how much space Windows' download cache and WuMgr's Updates folder take, and empties both. The Windows Update and BITS services are stopped for that and started again; the saved update list and wsusscn2.cab are kept
+- Clean up downloaded updates from the settings window (Tools): shows how much space Windows' download cache and WuMgr's Updates folder take, and empties both. The Windows Update and BITS services are stopped for that and started again; the saved update list and wsusscn2.cab are kept. The two sizes open their folders in Explorer
 
 ### Fixed
 - The new version notice shortened 1.6.1 to "1.6"
