@@ -2,7 +2,7 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
-## [Unreleased]
+## [1.6.1] - 2026-12-14
 ### Fixed
 - Crash in 1.6 when clicking "Visit WuMgr on GitHub" or the new version link
 - Sizes over 2 GB were empty after WuMgr was restarted
