@@ -5,6 +5,8 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 ## [Unreleased]
 ### Fixed
 - Crash in 1.6 when clicking "Visit WuMgr on GitHub" or the new version link
+- Sizes over 2 GB were empty after WuMgr was restarted
+- Updates without a KB number, like drivers, overwrote each other in the saved list, so after a restart a driver could show the size and details of another one
 - Downloads of files over 2 GB failed
 - A download from a server that stopped sending hung forever; it now fails after 2 minutes
 

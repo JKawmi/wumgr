@@ -1124,6 +1124,8 @@ namespace wumgr
             UpdatesChaged?.Invoke(this, new UpdatesArgs(found));
         }
 
+        // each update is a section named by its update id, so updates without a KB number (drivers) or with the
+        // same KB number no longer overwrite each other; lists saved by older versions used the KB number
         private void StoreUpdates(IniFile ini, List<MsUpdate> Updates)
         {
             foreach (MsUpdate Update in Updates)
@@ -1131,23 +1133,28 @@ namespace wumgr
                 if (Update.KB.Length == 0) // sanity check
                     continue;
 
-                ini.Set(Update.KB, "UUID", Update.UUID);
+                string Section = Update.UUID.Length > 0 ? Update.UUID : Update.KB;
+                if (ini.HasSection(Section))
+                    continue; // the same update in two lists, the first one is kept
 
-                ini.Set(Update.KB, "Title", Update.Title);
-                ini.Set(Update.KB, "Info", Update.Description);
-                ini.Set(Update.KB, "Category", Update.Category);
+                ini.Set(Section, "KB", Update.KB);
+                ini.Set(Section, "UUID", Update.UUID);
 
-                ini.Set(Update.KB, "Date", MiscFunc.storeDate(Update.Date));
-                ini.Set(Update.KB, "Size", Update.Size.ToString());
+                ini.Set(Section, "Title", Update.Title);
+                ini.Set(Section, "Info", Update.Description);
+                ini.Set(Section, "Category", Update.Category);
 
-                ini.Set(Update.KB, "SupportUrl", Update.SupportUrl);
+                ini.Set(Section, "Date", MiscFunc.storeDate(Update.Date));
+                ini.Set(Section, "Size", Update.Size.ToString(CultureInfo.InvariantCulture));
 
-                ini.Set(Update.KB, "Downloads", string.Join("|", Update.Downloads.Cast<string>().ToArray<string>()));
+                ini.Set(Section, "SupportUrl", Update.SupportUrl);
 
-                ini.Set(Update.KB, "State", ((int)Update.State).ToString());
-                ini.Set(Update.KB, "Attributes", Update.Attributes.ToString());
-                ini.Set(Update.KB, "ResultCode", Update.ResultCode.ToString());
-                ini.Set(Update.KB, "HResult", Update.HResult.ToString());
+                ini.Set(Section, "Downloads", string.Join("|", Update.Downloads.Cast<string>().ToArray<string>()));
+
+                ini.Set(Section, "State", ((int)Update.State).ToString());
+                ini.Set(Section, "Attributes", Update.Attributes.ToString());
+                ini.Set(Section, "ResultCode", Update.ResultCode.ToString());
+                ini.Set(Section, "HResult", Update.HResult.ToString());
             }
         }
 
@@ -1155,29 +1162,30 @@ namespace wumgr
         {
             // read in one go, also the section list of the Windows functions is cut off after 8192 characters
             IniFile ini = IniFile.Load(dlPath + @"\updates.ini");
-            foreach (string KB in ini.Sections)
+            foreach (string Section in ini.Sections)
             {
-                if (KB.Length == 0)
+                if (Section.Length == 0)
                     continue;
 
                 MsUpdate Update = new MsUpdate();
-                Update.KB = KB;
-                Update.UUID = ini.Get(KB, "UUID");
+                Update.KB = ini.Get(Section, "KB", Section); // older lists: the section is the KB number
+                Update.UUID = ini.Get(Section, "UUID");
 
-                Update.Title = ini.Get(KB, "Title");
-                Update.Description = ini.Get(KB, "Info");
-                Update.Category = ini.Get(KB, "Category");
+                Update.Title = ini.Get(Section, "Title");
+                Update.Description = ini.Get(Section, "Info");
+                Update.Category = ini.Get(Section, "Category");
 
-                Update.Date = MiscFunc.parseDate(ini.Get(KB, "Date")) ?? DateTime.MinValue;
-                Update.Size = (decimal)MiscFunc.parseInt(ini.Get(KB, "Size", "0"));
+                Update.Date = MiscFunc.parseDate(ini.Get(Section, "Date")) ?? DateTime.MinValue;
+                // a decimal, sizes over 2 GB did not fit the int it was read as
+                decimal Size;
+                Update.Size = decimal.TryParse(ini.Get(Section, "Size", "0"), NumberStyles.Number, CultureInfo.InvariantCulture, out Size) ? Size : 0;
+                Update.SupportUrl = ini.Get(Section, "SupportUrl");
+                Update.Downloads.AddRange(ini.Get(Section, "Downloads").Split('|'));
 
-                Update.SupportUrl = ini.Get(KB, "SupportUrl");
-                Update.Downloads.AddRange(ini.Get(KB, "Downloads").Split('|'));
-
-                Update.State = (MsUpdate.UpdateState)MiscFunc.parseInt(ini.Get(KB, "State", "0"));
-                Update.Attributes = MiscFunc.parseInt(ini.Get(KB, "Attributes", "0"));
-                Update.ResultCode = MiscFunc.parseInt(ini.Get(KB, "ResultCode", "0"));
-                Update.HResult = MiscFunc.parseInt(ini.Get(KB, "HResult", "0"));
+                Update.State = (MsUpdate.UpdateState)MiscFunc.parseInt(ini.Get(Section, "State", "0"));
+                Update.Attributes = MiscFunc.parseInt(ini.Get(Section, "Attributes", "0"));
+                Update.ResultCode = MiscFunc.parseInt(ini.Get(Section, "ResultCode", "0"));
+                Update.HResult = MiscFunc.parseInt(ini.Get(Section, "HResult", "0"));
 
                 switch (Update.State)
                 {
