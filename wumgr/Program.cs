@@ -43,7 +43,12 @@ namespace wumgr
         [STAThread]
         static void Main(string[] args)
         {
-            UseDpiSetting();
+            // before the first window, which the dispatcher of AppLog already creates
+            Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            // the font the window layout was made with; .NET changed the default to Segoe UI 9
+            Application.SetDefaultFont(new System.Drawing.Font("Microsoft Sans Serif", 8.25f));
 
             Program.args = args;
 
@@ -61,8 +66,7 @@ namespace wumgr
             Console.WriteLine("Starting...");
 
             appPath = Path.GetDirectoryName(Application.ExecutablePath);
-            System.Reflection.Assembly assembly = System.Reflection.Assembly.GetExecutingAssembly();
-            FileVersionInfo fvi = FileVersionInfo.GetVersionInfo(assembly.Location);
+            FileVersionInfo fvi = FileVersionInfo.GetVersionInfo(Environment.ProcessPath); // Assembly.Location is empty in a single-file exe
             mVersion = fvi.FileMajorPart + "." + fvi.FileMinorPart;
             if (fvi.FileBuildPart != 0)
                 mVersion += (char)('a' + (fvi.FileBuildPart - 1));
@@ -166,8 +170,6 @@ namespace wumgr
 
             Agent.Init();
 
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new WuMgr());
 
             Agent.UnInit();
@@ -316,7 +318,7 @@ namespace wumgr
             var subKey = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true);
             if (enable)
             {
-                string value = "\"" + System.Reflection.Assembly.GetExecutingAssembly().Location + "\"" + " -tray";
+                string value = "\"" + Environment.ProcessPath + "\"" + " -tray";
                 subKey.SetValue("wumgr", value);
             }
             else
@@ -351,7 +353,7 @@ namespace wumgr
         // otherwise any program running as the user could replace wumgr.exe, or its Tools, and get administrator rights silently
         static public bool CanSkipUac()
         {
-            return MiscFunc.IsRunningAsUwp() || IsProtectedPath(System.Reflection.Assembly.GetExecutingAssembly().Location);
+            return MiscFunc.IsRunningAsUwp() || IsProtectedPath(Environment.ProcessPath);
         }
 
         // removes a no-UAC task of an older version that starts wumgr from an unprotected folder
@@ -364,26 +366,12 @@ namespace wumgr
                 ITaskFolder folder = service.GetFolder(@"\"); // root
                 IRegisteredTask task = folder.GetTask(nTaskName);
                 string path = ((IExecAction)task.Definition.Actions[1]).Path;
-                if (IsProtectedPath(path) || (MiscFunc.IsRunningAsUwp() && path.Equals(System.Reflection.Assembly.GetExecutingAssembly().Location, StringComparison.OrdinalIgnoreCase)))
+                if (IsProtectedPath(path) || (MiscFunc.IsRunningAsUwp() && path.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)))
                     return;
                 folder.DeleteTask(nTaskName, 0);
                 AppLog.Line("Removed the 'Always run as Administrator' task: it started {0}, a folder where any program can replace it. Install WuMgr in Program Files to use this option.", path);
             }
             catch { } // no task
-        }
-
-        // WinForms reads its DPI setting only from wumgr.exe.config, so a lone wumgr.exe would be blurry on scaled
-        // screens. It takes the setting from this field when it is set before the first window is created.
-        // .NET Framework 4.8 gets no new versions, so the field stays; without it WuMgr just runs as before.
-        static void UseDpiSetting()
-        {
-            try
-            {
-                FieldInfo field = typeof(Form).Assembly.GetType("System.Windows.Forms.DpiHelper").GetField("dpiAwarenessValue", BindingFlags.NonPublic | BindingFlags.Static);
-                if (string.IsNullOrEmpty((string)field.GetValue(null)))
-                    field.SetValue(null, "PerMonitorV2"); // the value wumgr.exe.config had
-            }
-            catch { }
         }
 
         static public bool IsSkipUacRun()
@@ -415,7 +403,7 @@ namespace wumgr
                         return false;
                     }
 
-                    string exePath = System.Reflection.Assembly.GetExecutingAssembly().Location;
+                    string exePath = Environment.ProcessPath;
 
                     ITaskDefinition task = service.NewTask(0);
                     task.RegistrationInfo.Author = "WuMgr";
@@ -444,9 +432,9 @@ namespace wumgr
                         if (!FileOps.TakeOwn(exePath))
                             return false;
 
-                        FileSecurity ac = File.GetAccessControl(exePath);
+                        FileSecurity ac = new FileInfo(exePath).GetAccessControl();
                         ac.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(FileOps.SID_Worls), FileSystemRights.ReadAndExecute, AccessControlType.Allow));
-                        File.SetAccessControl(exePath, ac);
+                        new FileInfo(exePath).SetAccessControl(ac);
                     }
                 }
                 else
@@ -474,7 +462,7 @@ namespace wumgr
                 AppLog.Line("Trying to SkipUAC ...");
 
                 IExecAction action = (IExecAction)task.Definition.Actions[1];
-                if (action.Path.Equals(System.Reflection.Assembly.GetExecutingAssembly().Location, StringComparison.CurrentCultureIgnoreCase))
+                if (action.Path.Equals(Environment.ProcessPath, StringComparison.CurrentCultureIgnoreCase))
                 {
                     string arguments = "\"" + string.Join("\" \"", args) + "\"";
 

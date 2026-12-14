@@ -1,6 +1,6 @@
 ﻿using System;
 using System.IO;
-using System.Net;
+using System.Net.Http;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -21,20 +21,18 @@ namespace wumgr
         // the latest release, or null when it could not be determined; runs off the UI thread
         public static Task<Result> GetLatestAsync()
         {
-            return Task.Run(() =>
+            return Task.Run(async () =>
             {
                 try
                 {
                     string api = Program.mHomeUrl.Replace("https://github.com/", "https://api.github.com/repos/") + "/releases/latest";
-                    HttpWebRequest request = (HttpWebRequest)WebRequest.Create(api);
-                    request.UserAgent = "wumgr/" + Current; // required by the GitHub API, no user data
-                    request.Accept = "application/vnd.github+json";
-                    request.Timeout = 15000;
-
                     string json;
-                    using (WebResponse response = request.GetResponse())
-                    using (StreamReader reader = new StreamReader(response.GetResponseStream()))
-                        json = reader.ReadToEnd();
+                    using (HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) })
+                    {
+                        client.DefaultRequestHeaders.UserAgent.ParseAdd("wumgr/" + Current); // required by the GitHub API, no user data
+                        client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+                        json = await client.GetStringAsync(api);
+                    }
 
                     Match tag = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"v?([0-9.]+)\"");
                     Match url = Regex.Match(json, "\"html_url\"\\s*:\\s*\"(https://github\\.com/[^\"]+/releases/tag/[^\"]+)\"");

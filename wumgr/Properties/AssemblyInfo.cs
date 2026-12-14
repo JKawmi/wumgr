@@ -34,3 +34,6 @@ using System.Runtime.InteropServices;
 // [assembly: AssemblyVersion("1.0.*")]
 [assembly: AssemblyVersion("1.5.0")]
 [assembly: AssemblyFileVersion("1.5.0")]
+
+// WuMgr only runs on Windows; written here because this file replaces the generated assembly attributes
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("windows7.0")]

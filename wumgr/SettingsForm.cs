@@ -90,11 +90,55 @@ namespace wumgr
             Borrow(startup, autoCheck, new Padding(Px(Indent), 0, 0, Px(8)), width - Px(Indent));
             Borrow(startup, noUac, Padding.Empty, 0);
 
-            // Close, right aligned below a little air
+            // Tools: the Windows Update service, and the entries of a Tools folder next to wumgr.exe if there is one
+            page.Controls.Add(Header(Translate.fmt("menu_tools"), false));
+            CheckBox chkWuAu = new CheckBox { Text = Translate.fmt("menu_wuau").Replace("&", ""), AutoSize = true, Margin = Padding.Empty };
+            chkWuAu.Checked = main.IsWuAuServEnabled();
+            chkWuAu.Click += delegate
+            {
+                main.SetWuAuServ(chkWuAu.Checked);
+                chkWuAu.Checked = main.IsWuAuServEnabled(); // shows what the service really is, if it could not be changed
+            };
+            page.Controls.Add(chkWuAu);
+
+            List<ToolStripMenuItem> tools = main.GetTools();
+            if (tools.Count > 0)
+            {
+                FlowLayoutPanel toolButtons = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MaximumSize = new Size(width, 0), Margin = new Padding(0, Px(10), 0, 0) };
+                page.Controls.Add(toolButtons);
+                foreach (ToolStripMenuItem tool in tools)
+                {
+                    Button btn = new Button { Text = tool.Text, AutoSize = true, MinimumSize = new Size(Px(88), 0), Margin = new Padding(0, 0, Px(6), Px(6)) };
+                    ToolStripMenuItem item = tool;
+                    if (item.DropDownItems.Count == 0)
+                        btn.Click += delegate { item.PerformClick(); };
+                    else
+                    {
+                        // an entry with entries of its own opens them as a menu below its button
+                        ContextMenuStrip menu = new ContextMenuStrip();
+                        ToolStripItem[] entries = new ToolStripItem[item.DropDownItems.Count];
+                        item.DropDownItems.CopyTo(entries, 0);
+                        menu.Items.AddRange(entries);
+                        btn.Text += " ▾";
+                        btn.Click += delegate { menu.Show(btn, new Point(0, btn.Height)); };
+                        btn.Disposed += delegate { menu.Dispose(); };
+                    }
+                    toolButtons.Controls.Add(btn);
+                }
+            }
+
+            // About on the left and Close on the right, below a little air
+            TableLayoutPanel bottom = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0, Px(20), 0, 0), Dock = DockStyle.Fill };
+            bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            bottom.ColumnStyles.Add(new ColumnStyle());
+            page.Controls.Add(bottom);
+            LinkLabel lnkAbout = new LinkLabel { Text = Translate.fmt("menu_about").Replace("&", ""), AutoSize = true, Anchor = AnchorStyles.Left, Margin = Padding.Empty };
+            lnkAbout.LinkClicked += delegate { main.ShowAbout(); };
+            bottom.Controls.Add(lnkAbout, 0, 0);
             btnClose = new Button { Text = Translate.fmt("lbl_close"), AutoSize = true, MinimumSize = new Size(Px(88), 0), DialogResult = DialogResult.OK };
             btnClose.Anchor = AnchorStyles.Right;
-            btnClose.Margin = new Padding(0, Px(20), 0, 0);
-            page.Controls.Add(btnClose);
+            btnClose.Margin = Padding.Empty;
+            bottom.Controls.Add(btnClose, 1, 0);
             AcceptButton = CancelButton = btnClose;
             ActiveControl = btnClose; // otherwise the language list opens focused, with its text highlighted
 
