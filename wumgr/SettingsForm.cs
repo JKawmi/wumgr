@@ -22,7 +22,8 @@ namespace wumgr
         private Label lblLangNote;
         private CheckBox chkNewVersion;
         private Button btnClose;
-        private LinkLabel lblCache;
+        private Label lblCache;
+        private LinkLabel lnkCacheParts; // its own label: a line break inside a LinkLabel shifts the links
         private ToolTip mToolTip = new ToolTip();
         private Button btnClean;
 
@@ -111,13 +112,15 @@ namespace wumgr
             cache.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             cache.ColumnStyles.Add(new ColumnStyle());
             page.Controls.Add(cache);
-            lblCache = new LinkLabel { Text = Translate.fmt("lbl_dl_cache", "..."), AutoSize = true, Anchor = AnchorStyles.Left, MaximumSize = new Size(width - Px(110), 0), Margin = Padding.Empty };
+            lblCache = new Label { Text = Translate.fmt("lbl_dl_cache", "..."), AutoSize = true, Anchor = AnchorStyles.Left, MaximumSize = new Size(width - Px(110), 0), Margin = Padding.Empty };
             cache.Controls.Add(lblCache, 0, 0);
-            lblCache.LinkArea = new LinkArea(0, 0);
-            lblCache.LinkClicked += (s, e) => Program.OpenUrl((string)e.Link.LinkData); // opens the folder in Explorer
+            lnkCacheParts = new LinkLabel { Text = "", AutoSize = true, Anchor = AnchorStyles.Left, MaximumSize = new Size(width - Px(110), 0), Margin = Padding.Empty, LinkArea = new LinkArea(0, 0) };
+            lnkCacheParts.LinkClicked += (s, e) => Program.OpenUrl((string)e.Link.LinkData); // opens the folder in Explorer
+            cache.Controls.Add(lnkCacheParts, 0, 1);
             btnClean = new Button { Text = Translate.fmt("btn_clean"), AutoSize = true, MinimumSize = new Size(Px(88), 0), Anchor = AnchorStyles.Right, Margin = Padding.Empty, Enabled = false };
             btnClean.Click += btnClean_Click;
             cache.Controls.Add(btnClean, 1, 0);
+            cache.SetRowSpan(btnClean, 2);
             Shown += async delegate { await ShowCacheSize(); };
 
             List<ToolStripMenuItem> tools = main.GetTools();
@@ -230,19 +233,19 @@ namespace wumgr
             if (IsDisposed)
                 return;
             string windows = Size(sizes.Windows), wumgr = Size(sizes.WuMgr);
-            string first = Translate.fmt("lbl_dl_cache", Size(sizes.Total)) + "\r\n";
+            lblCache.Text = Translate.fmt("lbl_dl_cache", Size(sizes.Total));
             string parts = Translate.fmt("lbl_dl_cache_parts", windows, wumgr);
-            lblCache.Text = first + parts;
+            lnkCacheParts.Text = parts;
             // the two sizes open their folders
-            lblCache.Links.Clear();
+            lnkCacheParts.Links.Clear();
             int at = parts.IndexOf(windows);
             int at2 = parts.IndexOf(wumgr, at < 0 ? 0 : at + windows.Length);
             string wumgrPath = mMain.DownloadPath;
             if (at >= 0 && Directory.Exists(UpdateCache.WindowsPath))
-                lblCache.Links.Add(first.Length + at, windows.Length, UpdateCache.WindowsPath);
+                lnkCacheParts.Links.Add(at, windows.Length, UpdateCache.WindowsPath);
             if (at2 >= 0 && Directory.Exists(wumgrPath))
-                lblCache.Links.Add(first.Length + at2, wumgr.Length, wumgrPath);
-            mToolTip.SetToolTip(lblCache, UpdateCache.WindowsPath + "\r\n" + wumgrPath);
+                lnkCacheParts.Links.Add(at2, wumgr.Length, wumgrPath);
+            mToolTip.SetToolTip(lnkCacheParts, UpdateCache.WindowsPath + "\r\n" + wumgrPath);
             btnClean.Enabled = sizes.Total > 0;
         }
 
@@ -257,7 +260,8 @@ namespace wumgr
                 return;
 
             btnClean.Enabled = btnClose.Enabled = false;
-            lblCache.Links.Clear();
+            lnkCacheParts.Links.Clear();
+            lnkCacheParts.Text = "";
             lblCache.Text = Translate.fmt("lbl_clean_running");
             Cursor = Cursors.WaitCursor;
             try
