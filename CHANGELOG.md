@@ -2,15 +2,15 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
-## [Unreleased]
+## [1.4] - 2026-12-14
 ### Added
-- Settings window (Settings button in the Options tab, or the title bar and tray menus) with the language, dark mode, the startup options and the new version check
-- Optional check for new versions, off by default
+- Settings window, opened from the "Settings" link above the update list or from the title bar and tray menus: language (until now only settable in wumgr.ini), the startup options and the new version check
+- Optional check for new versions, off by default; it asks GitHub for the latest release once a day
 
 ### Security
-- Manual install only installs files signed by Microsoft; update downloads often come over plain http, so a file swapped on the way was installed with administrator rights
+- Manual install only installs files signed by Microsoft; update downloads often come over plain http, so a file swapped on the way was installed with administrator rights. `AllowUnsigned=1` under `[Options]` in wumgr.ini turns the check off
 - The offline update catalog (wsusscn2.cab) is downloaded over https and only used when signed by Microsoft
-- "Always run as Administrator" is only available when WuMgr is in Program Files. In other folders any program could replace wumgr.exe or its Tools and get administrator rights without a prompt; such a task from an older version is removed
+- "Always run as Administrator" only works when WuMgr is in Program Files. In other folders any program could replace wumgr.exe or its Tools and get administrator rights without a prompt; such a task from an older version is removed
 
 ### Fixed
 - Saving the update list took seconds with many updates and froze the window
@@ -19,8 +19,9 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 - Saving the update list failed when its folder did not exist yet
 
 ### Changed
-- Tidier main window: the option tabs fill the left column, and the log has no white border in dark mode
-
+- The Options tab is called Search, as it holds how updates are searched and installed
+- The log opens about 9 lines high and can not be made smaller than about 5
+- No white border around the log in dark mode; wider KB, date and size columns by default
 ## [1.3.1] - 2026-12-14
 ### Fixed
 - Crash (NullReferenceException in IsDeferredItem) when a list was shown again with updates already checked
