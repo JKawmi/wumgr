@@ -28,16 +28,16 @@ What would be unique: one run, e.g. from Task Scheduler, that applies WuMgr's ow
 
 ## Sharper on high-DPI screens
 
-WuMgr runs "system DPI aware" (measured): sharp on the main screen, scaled up and a little blurry by Windows on a screen with a different scaling. The PerMonitorV2 value from the old config never took full effect, because the manifest does not declare Windows 10 compatibility.
+Up to 1.5 WuMgr ran "system DPI aware": blurry on a screen with a different scaling. Since 1.6 (.NET 10) it sets per-monitor DPI mode at startup, which should solve this.
 
-- [ ] Declare Windows 10 in `app.manifest`, then test on 100/150/200% and with two screens of different scaling: window size, list columns, button images, the settings window
+- [ ] Test on 100/150/200% and with two screens of different scaling: window size, list columns, button images, the settings window; tick off if nothing is blurry or cut off
 ## Rust rewrite: decided against for now
 
 A rewrite would not make updates faster: searching, downloading and installing is done by the Windows Update service, and WuMgr only waits for it. The slow parts in WuMgr itself (settings file handling) are fixed.
 
 What it would bring:
 - Faster start (instant instead of about 0.3 to 0.5 s) and less memory (about 5 to 10 MB instead of 30 to 60 MB)
-- No .NET dependency, which does not matter on Windows 10 and 11 where .NET Framework 4.8 is built in
+- No .NET dependency: since 1.6 wumgr.exe needs the .NET 10 Desktop Runtime, which Windows does not include; wumgr-full.exe solves that at about 47 MB, so this matters little
 - Memory safety, which C# already has
 
 What it would cost:
@@ -59,6 +59,7 @@ If it is ever done: start with a small separate tool, and keep the window in C#.
   - Windows' download cache, `C:\Windows\SoftwareDistribution\Download`: stop the Windows Update and BITS services, empty the folder, start them again; also the usual fix for downloads that are stuck or fail
   - WuMgr's own `Updates` folder next to the exe, filled by the manual download/install mode
   - Not while a search, download or install is running; needs administrator rights
+- [x] Reset the update history: a button next to the number of history entries deletes Windows Update's database (`SoftwareDistribution\DataStore`); hidden updates come back, Microsoft Update is registered again if it was
 
 ## Maintenance
 
