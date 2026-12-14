@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [Unreleased]
+### Changed
+- WuMgr is a single file: the translations are built into wumgr.exe and wumgr.exe.config is no longer needed. A Translation.ini next to wumgr.exe still overrides single texts, for translators
+- No Translation.ini is written next to wumgr.exe any more
+- Runs on .NET Framework 4.8, no longer asks for 4.8.1
+
 ## [1.4] - 2026-12-14
 ### Added
 - Settings window, opened from the "Settings" link above the update list or from the title bar and tray menus: language (until now only settable in wumgr.ini), the startup options and the new version check

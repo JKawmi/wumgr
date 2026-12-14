@@ -966,6 +966,7 @@ namespace wumgr
             string About = "";
             About += "Original author: \tDavid Xanatos\r\n";
             About += "Licence: \tGNU General Public License v3\r\n";
+            About += "             \thttps://www.gnu.org/licenses/gpl-3.0.html\r\n";
             About += string.Format("Version: \t{0}\r\n", Program.mVersion);
             About += "\r\n";
             About += string.Format("Source: \t{0}\r\n", Program.mHomeUrl);

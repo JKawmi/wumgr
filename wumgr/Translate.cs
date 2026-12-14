@@ -190,21 +190,17 @@ namespace wumgr
             mStrings.Add("lbl_patreon", "Support WuMgr on Patreon");
             mStrings.Add("lbl_github", "Visit WuMgr on GitHub");
 
-            string langINI = Program.appPath + @"\Translation.ini";
-
-            if (!File.Exists(langINI))
-            {
-                foreach (string key in mStrings.Keys)
-                    Program.IniWriteValue("en", key, mStrings[key], langINI);
-                return;
-            }
+            // the translations are built into wumgr.exe; a Translation.ini next to it, e.g. one being worked on,
+            // is used on top of them, text by text
+            IniFile builtIn = IniFile.Load(typeof(Translate).Assembly.GetManifestResourceStream("wumgr.Translation.ini"));
+            IniFile local = IniFile.Load(Program.appPath + @"\Translation.ini");
+            mLanguages = builtIn.Sections.Concat(local.Sections).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
             // without a language set in wumgr.ini, prefer a regional section like pt-BR or zh-CN over the plain language
             if (autoLang)
             {
-                string[] sections = Program.IniEnumSections(langINI);
                 string regional = CultureInfo.CurrentUICulture.Name;
-                if (sections.Any(s => s.Equals(regional, StringComparison.OrdinalIgnoreCase)))
+                if (mLanguages.Any(s => s.Equals(regional, StringComparison.OrdinalIgnoreCase)))
                     lang = regional;
             }
 
@@ -212,15 +208,21 @@ namespace wumgr
             {
                 foreach (string key in mStrings.Keys.ToList())
                 {
-                    string str = Program.IniReadValue(lang, key, "", langINI);
+                    string str = local.Get(lang, key, "");
+                    if (str.Length == 0)
+                        str = builtIn.Get(lang, key, "");
                     if (str.Length == 0)
                         continue;
 
-                    mStrings.Remove(key);
-                    mStrings.Add(key, str);
+                    mStrings[key] = str;
                 }
             }
         }
+
+        static string[] mLanguages = new string[0];
+
+        // the language codes there are translations for
+        static public string[] Languages { get { return mLanguages; } }
 
         static public string fmt(string id, params object[] args)
         {

@@ -154,9 +154,6 @@
     </Compile>
   </ItemGroup>
   <ItemGroup>
-    <None Include="App.config">
-      <SubType>Designer</SubType>
-    </None>
   </ItemGroup>
   <ItemGroup>
     <COMReference Include="TaskScheduler">
@@ -206,9 +203,9 @@
     <None Include="res\icons8-eye-32.png" />
     <None Include="res\icons8-invisible-32.png" />
     <Content Include="wu.ico" />
-    <Content Include="Translation.ini">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
+    <EmbeddedResource Include="Translation.ini">
+      <LogicalName>wumgr.Translation.ini</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
     <BootstrapperPackage Include=".NETFramework,Version=v4.6">

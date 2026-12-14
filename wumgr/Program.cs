@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text;
@@ -42,6 +43,8 @@ namespace wumgr
         [STAThread]
         static void Main(string[] args)
         {
+            UseDpiSetting();
+
             Program.args = args;
 
             mConsole = WinConsole.Initialize(TestArg("-console"));
@@ -367,6 +370,20 @@ namespace wumgr
                 AppLog.Line("Removed the 'Always run as Administrator' task: it started {0}, a folder where any program can replace it. Install WuMgr in Program Files to use this option.", path);
             }
             catch { } // no task
+        }
+
+        // WinForms reads its DPI setting only from wumgr.exe.config, so a lone wumgr.exe would be blurry on scaled
+        // screens. It takes the setting from this field when it is set before the first window is created.
+        // .NET Framework 4.8 gets no new versions, so the field stays; without it WuMgr just runs as before.
+        static void UseDpiSetting()
+        {
+            try
+            {
+                FieldInfo field = typeof(Form).Assembly.GetType("System.Windows.Forms.DpiHelper").GetField("dpiAwarenessValue", BindingFlags.NonPublic | BindingFlags.Static);
+                if (string.IsNullOrEmpty((string)field.GetValue(null)))
+                    field.SetValue(null, "PerMonitorV2"); // the value wumgr.exe.config had
+            }
+            catch { }
         }
 
         static public bool IsSkipUacRun()

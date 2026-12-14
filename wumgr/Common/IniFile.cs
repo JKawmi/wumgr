@@ -13,26 +13,41 @@ class IniFile
 
     public static IniFile Load(string path)
     {
-        IniFile ini = new IniFile();
         if (!File.Exists(path))
-            return ini;
-
-        string text;
+            return new IniFile();
         try
         {
-            byte[] bytes = File.ReadAllBytes(path);
-            if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
-                text = Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
-            else if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
-                text = Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
-            else
-                text = Encoding.Default.GetString(bytes); // ANSI, as written by the Windows functions to a new file
+            return Parse(File.ReadAllBytes(path));
         }
         catch (Exception err)
         {
             AppLog.Line("Can't read {0}: {1}", path, err.Message);
-            return ini;
+            return new IniFile();
         }
+    }
+
+    // an INI file from memory, e.g. one embedded in the exe
+    public static IniFile Load(Stream stream)
+    {
+        if (stream == null)
+            return new IniFile();
+        using (MemoryStream mem = new MemoryStream())
+        {
+            stream.CopyTo(mem);
+            return Parse(mem.ToArray());
+        }
+    }
+
+    private static IniFile Parse(byte[] bytes)
+    {
+        IniFile ini = new IniFile();
+        string text;
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+            text = Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+        else if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+            text = Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+        else
+            text = Encoding.Default.GetString(bytes); // ANSI, as written by the Windows functions to a new file
 
         Dictionary<string, string> section = null;
         foreach (string raw in text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None))
@@ -76,6 +91,8 @@ class IniFile
     }
 
     public IEnumerable<string> Sections { get { return mOrder; } }
+
+    public bool HasSection(string section) { return mSections.ContainsKey(section); }
 
     public string Get(string section, string key, string def = "")
     {

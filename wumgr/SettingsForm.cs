@@ -129,7 +129,7 @@ namespace wumgr
             string current = mMain.GetConfig("Lang", "");
             List<LangItem> items = new List<LangItem>();
             items.Add(new LangItem { Code = "", Name = Translate.fmt("lbl_lang_auto", CultureInfo.CurrentUICulture.NativeName) });
-            foreach (string code in Program.IniEnumSections(Program.appPath + @"\Translation.ini"))
+            foreach (string code in Translate.Languages)
             {
                 if (code.Length == 0)
                     continue;
