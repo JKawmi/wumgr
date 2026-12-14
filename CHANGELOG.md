@@ -16,6 +16,15 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 - Saving the update list took seconds with many updates and froze the window
 - Showing the list read the settings file several times for every update
 - Opening the history read the whole update history again every time
+- Saving the update list failed when its folder did not exist yet
+
+### Changed
+- Tidier main window: the option tabs fill the left column, and the log has no white border in dark mode
+
+## [1.3.1] - 2026-12-14
+### Fixed
+- Crash (NullReferenceException in IsDeferredItem) when a list was shown again with updates already checked
+
 ## [1.3] - 2026-12-13
 ### Added
 - Update deferral: a new Defer tab holds back updates for 3 to 30 days after their release; deferred updates are greyed out, skipped by Select All and not announced. Definition updates are not deferred by default
