@@ -2,7 +2,7 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
-## [Unreleased]
+## [1.7] - 2026-12-15
 ### Added
 - Clean up downloaded updates from the settings window (Tools): shows how much space Windows' download cache and WuMgr's Updates folder take, and empties both. The Windows Update and BITS services are stopped for that and started again; the saved update list and wsusscn2.cab are kept. The two sizes open their folders in Explorer
 - Reset the update history from the settings window (Tools): deletes Windows Update's database (SoftwareDistribution\DataStore), which Windows builds again on the next search. Hidden updates are shown again; Microsoft Update stays registered if it was. Needs administrator rights
