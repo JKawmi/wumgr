@@ -2,6 +2,14 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [Unreleased]
+### Fixed
+- Downloads of files over 2 GB failed
+- A download from a server that stopped sending hung forever; it now fails after 2 minutes
+
+### Changed
+- Downloads use the current .NET web client and read in larger blocks
+
 ## [1.6] - 2026-12-14
 ### Changed
 - WuMgr runs on .NET 10 instead of .NET Framework, in two downloads: wumgr.exe (under 1 MB) needs the .NET 10 Desktop Runtime and offers to download it when it is missing; wumgr-full.exe (about 47 MB) has the runtime built in and runs on any 64-bit Windows 10 or 11

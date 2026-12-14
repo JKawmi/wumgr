@@ -11,7 +11,7 @@ What would be unique: one run, e.g. from Task Scheduler, that applies WuMgr's ow
 - Builds on the existing `-update` switch; `WuAgent` already works without the window
 ## Installer and winget (upstream issue 50)
 
-1. [ ] Build releases with GitHub Actions instead of locally, so every release zip is reproducible
+1. [x] Build releases with GitHub Actions instead of locally (`.github/workflows/build.yml`): every push builds both exes; a pushed tag creates a draft release with them, notes from CHANGELOG.md and a provenance attestation
 2. [ ] MSI installer: installs to Program Files and adds a Start menu entry
    - Settings move to `%ProgramData%\WuMgr` when installed there
    - Program Files is also where "Always run as Administrator" is allowed
@@ -62,7 +62,7 @@ If it is ever done: start with a small separate tool, and keep the window in C#.
 
 ## Maintenance
 
-- [ ] Automated build on every push (step 1 of the installer plan)
+- [x] Automated build on every push (step 1 of the installer plan)
 - [ ] Unit tests for dates, version compare, defer logic, `IniFile` and `Signature`
 - [ ] Translations of texts added since 1.1; the `[en]` section of `wumgr/Translation.ini` lists every text
 
