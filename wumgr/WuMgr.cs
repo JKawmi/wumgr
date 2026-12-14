@@ -918,7 +918,7 @@ namespace wumgr
                 return;
             }
 
-            string version = latest.Version.ToString(2);
+            string version = VersionCheck.Format(latest.Version);
             AppLog.Line(Translate.fmt("msg_new_ver", Program.mName, version) + ": " + latest.Url);
             lblPatreon.Text = Translate.fmt("lbl_new_ver", version);
             toolTip.SetToolTip(lblPatreon, latest.Url);

@@ -2,6 +2,13 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [Unreleased]
+### Fixed
+- The new version notice shortened 1.6.1 to "1.6"
+
+### Changed
+- The version is shown like the releases are named, e.g. v1.6.1 instead of v1.6a, in the title, the About box and the log
+
 ## [1.6.1] - 2026-12-14
 ### Fixed
 - Crash in 1.6 when clicking "Visit WuMgr on GitHub" or the new version link

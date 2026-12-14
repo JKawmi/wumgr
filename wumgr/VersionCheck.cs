@@ -49,6 +49,12 @@ namespace wumgr
             });
         }
 
+        // as releases are named: 1.6 for 1.6.0, 1.6.1 for 1.6.1
+        public static string Format(Version version)
+        {
+            return version.Build > 0 ? version.ToString(3) : version.ToString(2);
+        }
+
         // compares major.minor.build, the revision is not used by releases
         public static bool IsNewer(Version latest)
         {

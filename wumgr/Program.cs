@@ -80,9 +80,8 @@ namespace wumgr
 
             appPath = Path.GetDirectoryName(Application.ExecutablePath);
             FileVersionInfo fvi = FileVersionInfo.GetVersionInfo(Environment.ProcessPath); // Assembly.Location is empty in a single-file exe
-            mVersion = fvi.FileMajorPart + "." + fvi.FileMinorPart;
-            if (fvi.FileBuildPart != 0)
-                mVersion += (char)('a' + (fvi.FileBuildPart - 1));
+            // named like the releases: 1.6 for 1.6.0, 1.6.1 for 1.6.1 (was 1.6a)
+            mVersion = VersionCheck.Format(new Version(fvi.FileMajorPart, fvi.FileMinorPart, fvi.FileBuildPart));
 
             wrkPath = appPath;
 
