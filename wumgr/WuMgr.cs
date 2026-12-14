@@ -246,17 +246,13 @@ namespace wumgr
                 tabs.Enabled = false;
 
 
-            mToolsMenu = new ToolStripMenuItem(Translate.fmt("menu_tools"));
-            BuildToolsMenu(mToolsMenu.DropDownItems);
-            // rebuilt on each opening too, the Tools link may have changed the service state
-            mToolsMenu.DropDownOpening += delegate { mToolsMenu.DropDownItems.Clear(); BuildToolsMenu(mToolsMenu.DropDownItems); };
 
             ToolStripMenuItem menuSettings = new ToolStripMenuItem(Translate.fmt("menu_settings"), null, delegate { ShowSettings(); });
             ToolStripMenuItem menuAbout = new ToolStripMenuItem(Translate.fmt("menu_about"), null, menuAbout_Click);
             ToolStripMenuItem menuExit = new ToolStripMenuItem(Translate.fmt("menu_exit"), null, menuExit_Click);
 
             notifyIcon.ContextMenuStrip = new ContextMenuStrip();
-            notifyIcon.ContextMenuStrip.Items.AddRange(new ToolStripItem[] { menuSettings, mToolsMenu, menuAbout, new ToolStripSeparator(), menuExit });
+            notifyIcon.ContextMenuStrip.Items.AddRange(new ToolStripItem[] { menuSettings, menuAbout, new ToolStripSeparator(), menuExit });
 
             AddSettingsLink();
 
@@ -819,18 +815,11 @@ namespace wumgr
             btnGetLink.Enabled = isChecked && CurrentList != UpdateLists.UpdateHistory;
         }
 
-        private ToolStripMenuItem mToolsMenu = null;
-
-        // fills a Tools menu: the one in the tray menu, or the one under the Tools link
-        private void BuildToolsMenu(ToolStripItemCollection items)
+        // the entries of the Tools folder next to wumgr.exe, shown in the settings window;
+        // an entry runs a program, or holds entries of its own
+        public List<ToolStripMenuItem> GetTools()
         {
-            ToolStripMenuItem wuauMenu = new ToolStripMenuItem(Translate.fmt("menu_wuau"));
-            wuauMenu.Checked = agent.TestWuAuServ();
-            wuauMenu.Click += new System.EventHandler(menuWuAu_Click);
-            items.Add(wuauMenu);
-
-            items.Add(new ToolStripSeparator());
-
+            List<ToolStripMenuItem> items = new List<ToolStripMenuItem>();
             if (Directory.Exists(Program.GetToolsPath()))
             {
                 foreach (string subDir in Directory.GetDirectories(Program.GetToolsPath()))
@@ -871,11 +860,8 @@ namespace wumgr
 
                     items.Add(toolMenu);
                 }
-
-                items.Add(new ToolStripSeparator());
             }
-
-            items.Add(new ToolStripMenuItem(Translate.fmt("menu_refresh"), null, menuRefresh_Click));
+            return items;
         }
 
         private void menuExec_Click(object Sender, EventArgs e, string exec, string dir, bool silent = false)
@@ -947,11 +933,15 @@ namespace wumgr
                 notifyIcon.ShowBalloonTip(int.MaxValue, Program.mName, Translate.fmt("msg_new_ver", Program.mName, version), ToolTipIcon.Info);
         }
 
-        private void menuWuAu_Click(object Sender, EventArgs e)
+        public bool IsWuAuServEnabled()
         {
-            ToolStripMenuItem wuauMenu = (ToolStripMenuItem)Sender;
-            wuauMenu.Checked = !wuauMenu.Checked;
-            if (wuauMenu.Checked)
+            return agent.TestWuAuServ();
+        }
+
+        // turns the Windows Update service on or off, from the settings window
+        public void SetWuAuServ(bool enable)
+        {
+            if (enable)
             {
                 agent.EnableWuAuServ(true);
                 agent.Init();
@@ -962,12 +952,6 @@ namespace wumgr
                 agent.EnableWuAuServ(false);
             }
             UpdateState();
-        }
-
-        private void menuRefresh_Click(object Sender, EventArgs e)
-        {
-            mToolsMenu.DropDownItems.Clear();
-            BuildToolsMenu(mToolsMenu.DropDownItems);
         }
 
         private void btnWinUpd_CheckedChanged(object sender, EventArgs e)
@@ -1538,22 +1522,12 @@ namespace wumgr
         [DllImport("User32.dll")]
         public static extern Int32 SetForegroundWindow(int hWnd);
 
-        // Tools and WuMgr's own settings open from links at the right end of the bar above the list;
+        // WuMgr's own settings, with the Tools, open from a link at the right end of the bar above the list;
         // the Startup group lives in the settings window, so the Search tab only holds update options
         private LinkLabel lnkSettings = null;
-        private LinkLabel lnkTools = null;
-        private ContextMenuStrip mToolsStrip = new ContextMenuStrip();
 
         private void AddSettingsLink()
         {
-            lnkTools = AddBarLink(Translate.fmt("menu_tools").Replace("&", "") + " ▾");
-            lnkTools.LinkClicked += delegate
-            {
-                // built on each opening, so it shows the current service state and tools folder
-                mToolsStrip.Items.Clear();
-                BuildToolsMenu(mToolsStrip.Items);
-                mToolsStrip.Show(lnkTools, new Point(0, lnkTools.Height));
-            };
             lnkSettings = AddBarLink(Translate.fmt("btn_settings"));
             lnkSettings.LinkClicked += delegate { ShowSettings(); };
             gbStartup.Visible = false;
