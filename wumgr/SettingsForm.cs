@@ -90,11 +90,18 @@ namespace wumgr
             Borrow(startup, autoCheck, new Padding(Px(Indent), 0, 0, Px(8)), width - Px(Indent));
             Borrow(startup, noUac, Padding.Empty, 0);
 
-            // Close, right aligned below a little air
+            // About on the left and Close on the right, below a little air
+            TableLayoutPanel bottom = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0, Px(20), 0, 0), Dock = DockStyle.Fill };
+            bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            bottom.ColumnStyles.Add(new ColumnStyle());
+            page.Controls.Add(bottom);
+            LinkLabel lnkAbout = new LinkLabel { Text = Translate.fmt("menu_about").Replace("&", ""), AutoSize = true, Anchor = AnchorStyles.Left, Margin = Padding.Empty };
+            lnkAbout.LinkClicked += delegate { main.ShowAbout(); };
+            bottom.Controls.Add(lnkAbout, 0, 0);
             btnClose = new Button { Text = Translate.fmt("lbl_close"), AutoSize = true, MinimumSize = new Size(Px(88), 0), DialogResult = DialogResult.OK };
             btnClose.Anchor = AnchorStyles.Right;
-            btnClose.Margin = new Padding(0, Px(20), 0, 0);
-            page.Controls.Add(btnClose);
+            btnClose.Margin = Padding.Empty;
+            bottom.Controls.Add(btnClose, 1, 0);
             AcceptButton = CancelButton = btnClose;
             ActiveControl = btnClose; // otherwise the language list opens focused, with its text highlighted
 

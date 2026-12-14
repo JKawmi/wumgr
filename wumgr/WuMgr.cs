@@ -21,62 +21,6 @@ namespace wumgr
     public partial class WuMgr : Form
     {
 
-        public const Int32 WM_SYSCOMMAND = 0x112;
-
-        public const Int32 MF_BITMAP = 0x00000004;
-        public const Int32 MF_CHECKED = 0x00000008;
-        public const Int32 MF_DISABLED = 0x00000002;
-        public const Int32 MF_ENABLED = 0x00000000;
-        public const Int32 MF_GRAYED = 0x00000001;
-        public const Int32 MF_MENUBARBREAK = 0x00000020;
-        public const Int32 MF_MENUBREAK = 0x00000040;
-        public const Int32 MF_OWNERDRAW = 0x00000100;
-        public const Int32 MF_POPUP = 0x00000010;
-        public const Int32 MF_SEPARATOR = 0x00000800;
-        public const Int32 MF_STRING = 0x00000000;
-        public const Int32 MF_UNCHECKED = 0x00000000;
-
-        public const Int32 MF_BYPOSITION = 0x400;
-        public const Int32 MF_BYCOMMAND = 0x000;
-        //public const Int32 MF_REMOVE = 0x1000;
-
-        public const Int32 MYMENU_ABOUT = 1000;
-        public const Int32 MYMENU_SETTINGS = 1001;
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr GetSystemMenu(IntPtr hWnd, bool bRevert);
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        private static extern bool InsertMenu(IntPtr hMenu, Int32 wPosition, Int32 wFlags, IntPtr wIDNewItem, string lpNewItem);
-        [DllImport("user32.dll")]
-        static extern int GetMenuItemCount(IntPtr hMenu);
-        [DllImport("user32.dll")]
-        static extern IntPtr GetSubMenu(IntPtr hMenu, int nPos);
-        [DllImport("user32.dll")]
-        static extern bool RemoveMenu(IntPtr hMenu, uint uPosition, uint uFlags);
-
-        // native copy of the Tools menu in the title bar menu, its commands start above the About and Settings ids
-        private NativeMenu mSysToolsMenu = new NativeMenu(0x1000);
-
-        protected override void WndProc(ref Message msg)
-        {
-            switch (msg.Msg)
-            {
-                case WM_SYSCOMMAND:
-                    {
-                        int id = msg.WParam.ToInt32();
-                        switch (id)
-                        {
-                            case MYMENU_ABOUT: menuAbout_Click(null, null); return;
-                            case MYMENU_SETTINGS: ShowSettings(); return;
-                        }
-                        if (mSysToolsMenu.Invoke(id))
-                            return;
-                    }
-                    break;
-            }
-            base.WndProc(ref msg);
-        }
-
         WuAgent agent;
 
         void LineLogger(object sender, AppLog.LogEventArgs args)
@@ -303,7 +247,9 @@ namespace wumgr
 
 
             mToolsMenu = new ToolStripMenuItem(Translate.fmt("menu_tools"));
-            BuildToolsMenu();
+            BuildToolsMenu(mToolsMenu.DropDownItems);
+            // rebuilt on each opening too, the Tools link may have changed the service state
+            mToolsMenu.DropDownOpening += delegate { mToolsMenu.DropDownItems.Clear(); BuildToolsMenu(mToolsMenu.DropDownItems); };
 
             ToolStripMenuItem menuSettings = new ToolStripMenuItem(Translate.fmt("menu_settings"), null, delegate { ShowSettings(); });
             ToolStripMenuItem menuAbout = new ToolStripMenuItem(Translate.fmt("menu_about"), null, menuAbout_Click);
@@ -311,13 +257,6 @@ namespace wumgr
 
             notifyIcon.ContextMenuStrip = new ContextMenuStrip();
             notifyIcon.ContextMenuStrip.Items.AddRange(new ToolStripItem[] { menuSettings, mToolsMenu, menuAbout, new ToolStripSeparator(), menuExit });
-
-            // the title bar menu: Settings, Tools and About above Close
-            IntPtr MenuHandle = GetSystemMenu(this.Handle, false); // Note: to restore default set true
-            InsertMenu(MenuHandle, 5, MF_BYPOSITION | MF_SEPARATOR, IntPtr.Zero, string.Empty);
-            InsertMenu(MenuHandle, 6, MF_BYPOSITION, (IntPtr)MYMENU_SETTINGS, menuSettings.Text);
-            InsertMenu(MenuHandle, 7, MF_BYPOSITION | MF_POPUP, mSysToolsMenu.Build(mToolsMenu.DropDownItems), mToolsMenu.Text);
-            InsertMenu(MenuHandle, 8, MF_BYPOSITION, (IntPtr)MYMENU_ABOUT, menuAbout.Text);
 
             AddSettingsLink();
 
@@ -881,16 +820,16 @@ namespace wumgr
         }
 
         private ToolStripMenuItem mToolsMenu = null;
-        private ToolStripMenuItem wuauMenu = null;
 
-        private void BuildToolsMenu()
+        // fills a Tools menu: the one in the tray menu, or the one under the Tools link
+        private void BuildToolsMenu(ToolStripItemCollection items)
         {
-            wuauMenu = new ToolStripMenuItem(Translate.fmt("menu_wuau"));
+            ToolStripMenuItem wuauMenu = new ToolStripMenuItem(Translate.fmt("menu_wuau"));
             wuauMenu.Checked = agent.TestWuAuServ();
             wuauMenu.Click += new System.EventHandler(menuWuAu_Click);
-            mToolsMenu.DropDownItems.Add(wuauMenu);
+            items.Add(wuauMenu);
 
-            mToolsMenu.DropDownItems.Add(new ToolStripSeparator());
+            items.Add(new ToolStripSeparator());
 
             if (Directory.Exists(Program.GetToolsPath()))
             {
@@ -930,13 +869,13 @@ namespace wumgr
                         }
                     }
 
-                    mToolsMenu.DropDownItems.Add(toolMenu);
+                    items.Add(toolMenu);
                 }
 
-                mToolsMenu.DropDownItems.Add(new ToolStripSeparator());
+                items.Add(new ToolStripSeparator());
             }
 
-            mToolsMenu.DropDownItems.Add(new ToolStripMenuItem(Translate.fmt("menu_refresh"), null, menuRefresh_Click));
+            items.Add(new ToolStripMenuItem(Translate.fmt("menu_refresh"), null, menuRefresh_Click));
         }
 
         private void menuExec_Click(object Sender, EventArgs e, string exec, string dir, bool silent = false)
@@ -954,6 +893,11 @@ namespace wumgr
 
         private void menuAbout_Click(object Sender, EventArgs e)
         {
+            ShowAbout();
+        }
+
+        public void ShowAbout()
+        {
             string About = "";
             About += "Original author: \tDavid Xanatos\r\n";
             About += "Licence: \tGNU General Public License v3\r\n";
@@ -964,7 +908,7 @@ namespace wumgr
             About += "Original: \thttps://github.com/DavidXanatos/wumgr\r\n";
             About += "\r\n";
             About += "Icons from: https://icons8.com/";
-            MessageBox.Show(About, Program.mName);
+            MessageBox.Show(Form.ActiveForm ?? this, About, Program.mName);
         }
 
         private DateTime mLastVersionCheck = DateTime.MinValue;
@@ -1005,6 +949,7 @@ namespace wumgr
 
         private void menuWuAu_Click(object Sender, EventArgs e)
         {
+            ToolStripMenuItem wuauMenu = (ToolStripMenuItem)Sender;
             wuauMenu.Checked = !wuauMenu.Checked;
             if (wuauMenu.Checked)
             {
@@ -1016,29 +961,13 @@ namespace wumgr
                 agent.UnInit();
                 agent.EnableWuAuServ(false);
             }
-            UpdateSystemToolsMenu();
             UpdateState();
         }
 
         private void menuRefresh_Click(object Sender, EventArgs e)
         {
             mToolsMenu.DropDownItems.Clear();
-            BuildToolsMenu();
-            UpdateSystemToolsMenu();
-        }
-
-        // replaces the native copy of the Tools menu in the title bar menu, found by its handle
-        private void UpdateSystemToolsMenu()
-        {
-            IntPtr MenuHandle = GetSystemMenu(this.Handle, false);
-            for (int pos = 0; pos < GetMenuItemCount(MenuHandle); pos++)
-            {
-                if (GetSubMenu(MenuHandle, pos) != mSysToolsMenu.Handle)
-                    continue;
-                RemoveMenu(MenuHandle, (uint)pos, MF_BYPOSITION);
-                InsertMenu(MenuHandle, pos, MF_BYPOSITION | MF_POPUP, mSysToolsMenu.Build(mToolsMenu.DropDownItems), mToolsMenu.Text);
-                break;
-            }
+            BuildToolsMenu(mToolsMenu.DropDownItems);
         }
 
         private void btnWinUpd_CheckedChanged(object sender, EventArgs e)
@@ -1609,22 +1538,38 @@ namespace wumgr
         [DllImport("User32.dll")]
         public static extern Int32 SetForegroundWindow(int hWnd);
 
-        // WuMgr's own settings open from a link at the right end of the bar above the list;
+        // Tools and WuMgr's own settings open from links at the right end of the bar above the list;
         // the Startup group lives in the settings window, so the Search tab only holds update options
         private LinkLabel lnkSettings = null;
+        private LinkLabel lnkTools = null;
+        private ContextMenuStrip mToolsStrip = new ContextMenuStrip();
 
         private void AddSettingsLink()
         {
-            lnkSettings = new LinkLabel();
-            lnkSettings.Text = Translate.fmt("btn_settings");
-            lnkSettings.AutoSize = true;
-            lnkSettings.Anchor = lblPatreon.Anchor;
-            lnkSettings.Margin = lblPatreon.Margin;
+            lnkTools = AddBarLink(Translate.fmt("menu_tools").Replace("&", "") + " ▾");
+            lnkTools.LinkClicked += delegate
+            {
+                // built on each opening, so it shows the current service state and tools folder
+                mToolsStrip.Items.Clear();
+                BuildToolsMenu(mToolsStrip.Items);
+                mToolsStrip.Show(lnkTools, new Point(0, lnkTools.Height));
+            };
+            lnkSettings = AddBarLink(Translate.fmt("btn_settings"));
             lnkSettings.LinkClicked += delegate { ShowSettings(); };
+            gbStartup.Visible = false;
+        }
+
+        private LinkLabel AddBarLink(string text)
+        {
+            LinkLabel link = new LinkLabel();
+            link.Text = text;
+            link.AutoSize = true;
+            link.Anchor = lblPatreon.Anchor;
+            link.Margin = lblPatreon.Margin;
             tableLayoutPanel7.ColumnCount += 1;
             tableLayoutPanel7.ColumnStyles.Add(new ColumnStyle());
-            tableLayoutPanel7.Controls.Add(lnkSettings, tableLayoutPanel7.ColumnCount - 1, 0);
-            gbStartup.Visible = false;
+            tableLayoutPanel7.Controls.Add(link, tableLayoutPanel7.ColumnCount - 1, 0);
+            return link;
         }
 
         private SettingsForm mSettings = null;
