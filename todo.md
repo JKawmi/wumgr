@@ -22,12 +22,12 @@ Run WuMgr from scripts or Task Scheduler, without the window.
 3. [ ] Submit a manifest pointing at the release MSI to `microsoft/winget-pkgs`; later, let the release build open that pull request for every version
 4. [ ] Optional: code signing, against SmartScreen warnings for an unsigned exe (Azure Trusted Signing is the cheapest option)
 
-## Single-file release: done, next release ships only wumgr.exe
+## Single-file release: done in 1.5
 
 - [x] Translations built into the exe; a `Translation.ini` next to it overrides single texts
 - [x] No `wumgr.exe.config`: the DPI setting is applied at startup instead
 - [x] License linked from the About box
-- [ ] Release: upload `wumgr.exe` instead of a zip
+- [x] Release: `wumgr.exe` instead of a zip
 - [ ] Optional: settings (`wumgr.ini`) and the `Updates` folder are still created next to the exe; consider `%LocalAppData%\WuMgr` when the exe sits in a shared folder like Downloads (ties in with the installer plan)
 
 ## Sharper on high-DPI screens
