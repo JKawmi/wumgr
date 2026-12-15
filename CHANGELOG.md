@@ -2,7 +2,7 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
-## [Unreleased]
+## [1.8] - 2026-12-15
 ### Added
 - Download progress shows how much is downloaded, the speed and about how long it still takes; installs show the percent (upstream issue 69)
 - Export the update list to CSV from its right-click menu, which also has Copy; with the list separator of the region, for Excel
