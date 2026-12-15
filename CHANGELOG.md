@@ -8,6 +8,9 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 - F5 searches for updates
 - While searching, the status shows how long it has been running, e.g. "Checking for Updates... 0:15"
 
+### Changed
+- German: the 56 texts added since 1.1 that were still shown in English are translated, among them the settings window, the Defer tab and the tooltips
+
 ## [1.8] - 2026-12-15
 ### Added
 - Download progress shows how much is downloaded, the speed and about how long it still takes; installs show the percent (upstream issue 69)
