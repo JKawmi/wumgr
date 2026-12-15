@@ -1061,6 +1061,8 @@ namespace wumgr
             public int CurrentIndex = 0;
             public int CurrentPercent = 0;
             public String Info = "";
+            public long Bytes = -1; // downloaded so far; -1 when not known, as when installing
+            public long BytesTotal = -1; // to download in all; -1 when not known
         }
 
         public event EventHandler<ProgressArgs> Progress;
@@ -1218,9 +1220,22 @@ namespace wumgr
             public void Invoke(IDownloadJob downloadJob, IDownloadProgressChangedCallbackArgs callbackArgs)
             {
                 // !!! warning this function is invoked from a different thread !!!            
+                IDownloadProgress progress = callbackArgs.Progress;
+                ProgressArgs args = new ProgressArgs(downloadJob.Updates.Count, progress.PercentComplete, progress.CurrentUpdateIndex + 1,
+                    progress.CurrentUpdatePercentComplete, downloadJob.Updates[progress.CurrentUpdateIndex].Title);
+                // Windows reports the bytes of the whole download; 0 to download means not known yet
+                try
+                {
+                    decimal total = progress.TotalBytesToDownload;
+                    if (total > 0)
+                    {
+                        args.Bytes = (long)progress.TotalBytesDownloaded;
+                        args.BytesTotal = (long)total;
+                    }
+                }
+                catch { }
                 agent.mDispatcher.Invoke(new Action(() => {
-                    agent.OnProgress(downloadJob.Updates.Count, callbackArgs.Progress.PercentComplete, callbackArgs.Progress.CurrentUpdateIndex + 1,
-                        callbackArgs.Progress.CurrentUpdatePercentComplete, downloadJob.Updates[callbackArgs.Progress.CurrentUpdateIndex].Title);
+                    agent.Progress?.Invoke(agent, args);
                 }));
             }
 

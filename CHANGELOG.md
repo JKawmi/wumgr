@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [Unreleased]
+### Added
+- Download progress shows how much is downloaded, the speed and about how long it still takes; installs show the percent (upstream issue 69)
+- Export the update list to CSV from its right-click menu, which also has Copy; with the list separator of the region, for Excel
+- Optional restore point before installing updates (Settings → General). If none can be created, WuMgr asks whether to install anyway
+
 ## [1.7] - 2026-12-15
 ### Added
 - Clean up downloaded updates from the settings window (Tools): shows how much space Windows' download cache and WuMgr's Updates folder take, and empties both. The Windows Update and BITS services are stopped for that and started again; the saved update list and wsusscn2.cab are kept. The two sizes open their folders in Explorer

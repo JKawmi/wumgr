@@ -32,6 +32,7 @@ class HttpTask
     private bool Canceled = false;
     private DateTime lastTime;
     private int mOldPercent = -1;
+    private long mLastProgress = 0; // Environment.TickCount64 of the last progress report
 
     public string DlPath { get { return mDlPath; } }
     public string DlName { get { return mDlName; } }
@@ -160,13 +161,17 @@ class HttpTask
             await output.WriteAsync(buffer, 0, read, cancel);
             mOffset += read;
 
+            // reported when the percent changes, and at least every 250 ms for the download speed
             int Percent = mLength > 0 ? (int)(100 * mOffset / mLength) : -1;
-            if (Percent != mOldPercent)
+            long now = Environment.TickCount64;
+            if (Percent != mOldPercent || now - mLastProgress >= 250)
             {
                 mOldPercent = Percent;
+                mLastProgress = now;
+                long bytes = mOffset, length = mLength;
                 // waits for the window, so no progress arrives after Finished (UpdateDownloader clears its list there)
                 mDispatcher.Invoke(new Action(() => {
-                    Progress?.Invoke(this, new ProgressEventArgs(Percent));
+                    Progress?.Invoke(this, new ProgressEventArgs(Percent, bytes, length));
                 }));
             }
         }
@@ -244,11 +249,15 @@ class HttpTask
 
     public class ProgressEventArgs : EventArgs
     {
-        public ProgressEventArgs(int Percent)
+        public ProgressEventArgs(int Percent, long Bytes = -1, long Length = -1)
         {
             this.Percent = Percent;
+            this.Bytes = Bytes;
+            this.Length = Length;
         }
         public int Percent = 0;
+        public long Bytes = -1; // downloaded so far, of this file
+        public long Length = -1; // the file's size, -1 when the server did not send it
     }
     public event EventHandler<ProgressEventArgs> Progress;
 }

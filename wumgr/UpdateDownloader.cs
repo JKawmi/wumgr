@@ -27,6 +27,8 @@ namespace wumgr
         private bool Canceled = false;
         private HttpTask mCurTask = null;
         private string mInfo = "";
+        private long mDoneBytes = 0; // the files downloaded before the current one, for the progress
+        private long mLastBytes = 0; // of the current file
 
         public UpdateDownloader()
         {
@@ -41,6 +43,7 @@ namespace wumgr
             mDownloads = Downloads;
             mCurrentTask = 0;
             mInfo = "";
+            mDoneBytes = 0;
             mUpdates = Updates;
 
             DownloadNextFile();
@@ -95,7 +98,16 @@ namespace wumgr
 
         void OnProgress(object sender, HttpTask.ProgressEventArgs args)
         {
-            Progress?.Invoke(this, new WuAgent.ProgressArgs(mDownloads.Count, mDownloads.Count == 0 ? 0 : (100 * mCurrentTask + args.Percent) / mDownloads.Count, mCurrentTask + 1, args.Percent, mInfo));
+WuAgent.ProgressArgs progress = new WuAgent.ProgressArgs(mDownloads.Count, mDownloads.Count == 0 ? 0 : (100 * mCurrentTask + args.Percent) / mDownloads.Count, mCurrentTask + 1, args.Percent, mInfo);
+            if (args.Bytes >= 0)
+            {
+                // the bytes count on over all files, for the speed; the total is known only for a single file
+                progress.Bytes = mDoneBytes + args.Bytes;
+                if (mDownloads.Count == 1)
+                    progress.BytesTotal = args.Length;
+                mLastBytes = args.Bytes;
+            }
+            Progress?.Invoke(this, progress);
         }
 
         void OnFinished(object sender, HttpTask.FinishedEventArgs args)
@@ -117,6 +129,8 @@ namespace wumgr
                         Download.Failed = true;
                 }
 
+                mDoneBytes += mLastBytes;
+                mLastBytes = 0;
                 Download.FileName = mCurTask.DlName;
                 mDownloads[mCurrentTask] = Download;
                 mCurTask = null;

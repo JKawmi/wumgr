@@ -21,6 +21,7 @@ namespace wumgr
         private ComboBox dlLang;
         private Label lblLangNote;
         private CheckBox chkNewVersion;
+        private CheckBox chkRestorePoint;
         private Button btnClose;
         private Label lblCache;
         private LinkLabel lnkCacheParts; // its own label: a line break inside a LinkLabel shifts the links
@@ -87,6 +88,9 @@ namespace wumgr
 
             chkNewVersion = new CheckBox { Text = Translate.fmt("menu_new_ver"), AutoSize = true, Margin = Padding.Empty };
             page.Controls.Add(chkNewVersion);
+            chkRestorePoint = new CheckBox { Text = Translate.fmt("lbl_rp"), AutoSize = true, Margin = new Padding(0, Px(4), 0, 0) };
+            mToolTip.SetToolTip(chkRestorePoint, Translate.fmt("tip_rp"));
+            page.Controls.Add(chkRestorePoint);
 
             // Startup
             page.Controls.Add(Header(Translate.fmt("lbl_start"), false));
@@ -184,6 +188,7 @@ namespace wumgr
 
             dlLang.SelectedIndexChanged += delegate { main.SetConfig("Lang", ((LangItem)dlLang.SelectedItem).Code); };
             chkNewVersion.Click += delegate { main.SetCheckNewVersion(chkNewVersion.Checked); };
+            chkRestorePoint.Click += delegate { main.SetConfig("RestorePoint", chkRestorePoint.Checked ? "1" : "0"); };
 
             ApplyTheme();
         }
@@ -235,12 +240,7 @@ namespace wumgr
                 dlLang.SelectedIndex = 0;
 
             chkNewVersion.Checked = MiscFunc.parseInt(mMain.GetConfig("CheckNewVersion", "0")) != 0;
-        }
-
-        private static string Size(long bytes)
-        {
-            string text = FileOps.FormatSize(bytes);
-            return text.Length > 0 ? text : "0 B";
+            chkRestorePoint.Checked = MiscFunc.parseInt(mMain.GetConfig("RestorePoint", "0")) != 0;
         }
 
         private async Task ShowCacheSize()
@@ -248,8 +248,8 @@ namespace wumgr
             UpdateCache.Sizes sizes = await mMain.MeasureDownloadsAsync();
             if (IsDisposed)
                 return;
-            string windows = Size(sizes.Windows), wumgr = Size(sizes.WuMgr);
-            lblCache.Text = Translate.fmt("lbl_dl_cache", Size(sizes.Total));
+            string windows = TransferMeter.Size(sizes.Windows), wumgr = TransferMeter.Size(sizes.WuMgr);
+            lblCache.Text = Translate.fmt("lbl_dl_cache", TransferMeter.Size(sizes.Total));
             string parts = Translate.fmt("lbl_dl_cache_parts", windows, wumgr);
             lnkCacheParts.Text = parts;
             // the two sizes open their folders

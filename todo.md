@@ -50,9 +50,9 @@ If it is ever done: start with a small separate tool, and keep the window in C#.
 
 ## Features
 
-- [ ] System restore point before installing (optional setting)
-- [ ] Export the update list or history to CSV
-- [ ] Show download and install progress with speed (upstream issue 69); the progress callbacks already exist
+- [x] System restore point before installing (optional setting)
+- [x] Export the update list or history to CSV
+- [x] Show download and install progress with speed (upstream issue 69); the progress callbacks already exist
 - [ ] Scheduled install: install the selected updates at a set time or when the PC is idle
 - [ ] Use Windows' own "pause updates" setting, next to Defer
 - [x] Clean up downloaded updates with one click, e.g. a button in the Tools section of the settings window that shows how much space each folder takes:

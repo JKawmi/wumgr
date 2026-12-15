@@ -94,6 +94,14 @@ namespace wumgr
             logMenu.Opening += (s, e) => logCopy.Text = Translate.fmt(logBox.SelectionLength > 0 ? "lbl_copy" : "lbl_copy_all");
             logBox.ContextMenuStrip = logMenu;
 
+            ContextMenuStrip listMenu = new ContextMenuStrip();
+            ToolStripMenuItem listCopy = new ToolStripMenuItem(Translate.fmt("lbl_copy"), null, (s, e) => CopySelectedUpdates());
+            listMenu.Items.Add(listCopy);
+            ToolStripMenuItem listExport = new ToolStripMenuItem(Translate.fmt("lbl_export_csv"), null, (s, e) => ExportCsv());
+            listMenu.Items.Add(listExport);
+            listMenu.Opening += (s, e) => { listCopy.Enabled = updateView.SelectedItems.Count > 0; listExport.Enabled = updateView.Items.Count > 0; };
+            updateView.ContextMenuStrip = listMenu;
+
             // the gap above the log box works as a splitter to resize it
             panelList.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left && OnLogSplitter(e.Y)) mLogDragOffset = logBox.Top - e.Y; };
             panelList.MouseUp += (s, e) => mLogDragOffset = null;
@@ -794,8 +802,8 @@ namespace wumgr
 
             bool isChecked = updateView.CheckedItems.Count > 0;
 
-            bool busy = agent.IsBusy();
-            btnCancel.Visible = busy;
+            bool busy = IsAgentBusy();
+            btnCancel.Visible = agent.IsBusy(); // a restore point cannot be cancelled
             progTotal.Visible = busy;
             lblStatus.Visible = busy;
 
@@ -941,7 +949,7 @@ namespace wumgr
 
         public bool IsAgentBusy()
         {
-            return agent.IsBusy();
+            return agent.IsBusy() || mCreatingRestorePoint;
         }
 
         public Task<UpdateCache.Sizes> MeasureDownloadsAsync()
@@ -1072,7 +1080,7 @@ namespace wumgr
             ShowResult(WuAgent.AgentOperation.DownloadingUpdates, ret);
         }
 
-        private void btnInstall_Click(object sender, EventArgs e)
+        private async void btnInstall_Click(object sender, EventArgs e)
         {
             if (!MiscFunc.IsAdministrator())
             {
@@ -1080,14 +1088,50 @@ namespace wumgr
                 return;
             }
 
+            if (!agent.IsActive() || IsAgentBusy())
+                return;
+            List<MsUpdate> updates = GetUpdates(); // before waiting, the checkboxes stay clickable meanwhile
+
+            if (MiscFunc.parseInt(GetConfig("RestorePoint", "0")) != 0 && !await CreateRestorePoint())
+                return;
             if (!agent.IsActive() || agent.IsBusy())
                 return;
+
             WuAgent.RetCodes ret = WuAgent.RetCodes.Undefined;
             if (chkManual.Checked)
-                ret = agent.DownloadUpdatesManually(GetUpdates(), true);
+                ret = agent.DownloadUpdatesManually(updates, true);
             else
-                ret = agent.DownloadUpdates(GetUpdates(), true);
+                ret = agent.DownloadUpdates(updates, true);
             ShowResult(WuAgent.AgentOperation.InstallingUpdates, ret);
+        }
+
+        private bool mCreatingRestorePoint = false;
+
+        // a System Restore point before installing, when set in the settings; false when the install should not go on
+        private async Task<bool> CreateRestorePoint()
+        {
+            mCreatingRestorePoint = true;
+            UpdateState();
+            progTotal.Style = ProgressBarStyle.Marquee;
+            progTotal.MarqueeAnimationSpeed = 30;
+            lblStatus.Text = Translate.fmt("lbl_rp_running");
+            toolTip.SetToolTip(lblStatus, "");
+            AppLog.Line(Translate.fmt("lbl_rp_running"));
+
+            string description = Translate.fmt("lbl_rp_desc");
+            int error = await Task.Run(() => SystemRestore.Create(description));
+
+            mCreatingRestorePoint = false;
+            lblStatus.Text = "";
+            UpdateState();
+
+            if (error == 0)
+            {
+                AppLog.Line(Translate.fmt("msg_rp_done"));
+                return true;
+            }
+            AppLog.Line(Translate.fmt("msg_rp_failed", SystemRestore.ErrorText(error)));
+            return MessageBox.Show(this, Translate.fmt("msg_rp_ask", SystemRestore.ErrorText(error)), Program.mName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
         }
 
         private void btnUnInstall_Click(object sender, EventArgs e)
@@ -1159,6 +1203,8 @@ namespace wumgr
             return Translate.fmt("op_unk");
         }
 
+        private TransferMeter mTransfer = new TransferMeter(); // bytes and speed of a download
+
         void OnProgress(object sender, WuAgent.ProgressArgs args)
         {
             string Status = GetOpStr(agent.CurOperation());
@@ -1177,12 +1223,17 @@ namespace wumgr
                 if(args.TotalPercent >= 0 && args.TotalPercent <= 100)
                     progTotal.Value = args.TotalPercent;
 
-                if(args.TotalCount > 1)
-                    Status += " " + args.CurrentIndex + "/" + args.TotalCount + " ";
+                if (args.TotalCount > 1)
+                    Status += " " + args.CurrentIndex + "/" + args.TotalCount;
+                if (args.TotalPercent >= 0 && args.TotalPercent <= 100)
+                    Status += ", " + args.TotalPercent + "%";
 
-                //if (args.UpdatePercent != 0)
-                //    Status += " " + args.UpdatePercent + "%";
+                string transfer = mTransfer.Format(args.Bytes, args.BytesTotal, Environment.TickCount64);
+                if (transfer.Length > 0)
+                    Status += "\r\n" + transfer;
             }
+            if (args.TotalCount == -1)
+                mTransfer.Reset();
             lblStatus.Text = Status;
             toolTip.SetToolTip(lblStatus, args.Info);
 
@@ -1782,22 +1833,89 @@ namespace wumgr
             // only copies the update list, other controls like the log box handle their own copy
             if (keyData == (Keys.Control | Keys.C) && updateView.Focused)
             {
-                string Info = "";
-                foreach (ListViewItem item in updateView.SelectedItems)
-                {
-                    if(Info.Length != 0)
-                        Info += "\r\n";
-                    Info += item.Text;
-                    for(int i=1; i < item.SubItems.Count; i++)
-                        Info += "; " + item.SubItems[i].Text;
-                }
-
-                if (Info.Length != 0)
-                    Clipboard.SetText(Info);
+                CopySelectedUpdates();
                 return true;
             }
 
             return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        private void CopySelectedUpdates()
+        {
+            string Info = "";
+            foreach (ListViewItem item in updateView.SelectedItems)
+            {
+                if (Info.Length != 0)
+                    Info += "\r\n";
+                Info += item.Text;
+                for (int i = 1; i < item.SubItems.Count; i++)
+                    Info += "; " + item.SubItems[i].Text;
+            }
+
+            if (Info.Length != 0)
+                Clipboard.SetText(Info);
+        }
+
+        // saves the list as shown, filtered and sorted, for a spreadsheet: with the list separator of the
+        // user's region, as Excel expects it, dates sortable as 2026-12-15 13:05, UTF-8 with a BOM for Excel
+        private void ExportCsv()
+        {
+            string list;
+            switch (CurrentList)
+            {
+                case UpdateLists.InstaledUpdates: list = "Installed updates"; break;
+                case UpdateLists.HiddenUpdates: list = "Hidden updates"; break;
+                case UpdateLists.UpdateHistory: list = "Update history"; break;
+                default: list = "Updates"; break;
+            }
+
+            string path;
+            using (SaveFileDialog dlg = new SaveFileDialog())
+            {
+                dlg.Filter = Translate.fmt("lbl_csv_files") + " (*.csv)|*.csv";
+                dlg.FileName = "WuMgr " + list + " " + DateTime.Now.ToString("yyyy-MM-dd") + ".csv";
+                dlg.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                if (dlg.ShowDialog(this) != DialogResult.OK)
+                    return;
+                path = dlg.FileName;
+            }
+
+            string sep = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ListSeparator;
+            List<ColumnHeader> columns = updateView.Columns.Cast<ColumnHeader>().OrderBy(c => c.DisplayIndex).ToList();
+            StringBuilder csv = new StringBuilder();
+            csv.AppendLine(string.Join(sep, columns.Select(c => CsvField(c.Text, sep))));
+            foreach (ListViewItem item in updateView.Items)
+            {
+                csv.AppendLine(string.Join(sep, columns.Select(c =>
+                {
+                    ListViewItem.ListViewSubItem sub = item.SubItems[c.Index];
+                    if (sub.Tag is DateTime)
+                    {
+                        DateTime date = (DateTime)sub.Tag;
+                        return date == DateTime.MinValue ? "" : date.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+                    }
+                    return CsvField(sub.Text, sep);
+                })));
+            }
+
+            try
+            {
+                File.WriteAllText(path, csv.ToString(), new UTF8Encoding(true));
+                AppLog.Line(Translate.fmt("msg_export_done", updateView.Items.Count, path));
+            }
+            catch (Exception err)
+            {
+                AppLog.Line(Translate.fmt("msg_export_failed", err.Message));
+            }
+        }
+
+        static string CsvField(string text, string sep)
+        {
+            if (text == null)
+                return "";
+            if (text.Contains(sep) || text.Contains("\"") || text.Contains("\n") || text.Contains("\r"))
+                return "\"" + text.Replace("\"", "\"\"") + "\"";
+            return text;
         }
 
         private void btnSearchOff_Click(object sender, EventArgs e)
