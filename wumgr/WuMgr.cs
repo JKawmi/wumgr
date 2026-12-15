@@ -95,12 +95,17 @@ namespace wumgr
             logBox.ContextMenuStrip = logMenu;
 
             ContextMenuStrip listMenu = new ContextMenuStrip();
+            ToolStripMenuItem listDetails = new ToolStripMenuItem(Translate.fmt("lbl_details_menu"), null, (s, e) => ShowDetails(updateView.FocusedItem ?? (updateView.SelectedItems.Count > 0 ? updateView.SelectedItems[0] : null)));
+            listDetails.Font = new Font(listDetails.Font, FontStyle.Bold); // what a double click does
+            listMenu.Items.Add(listDetails);
+            listMenu.Items.Add(new ToolStripSeparator());
             ToolStripMenuItem listCopy = new ToolStripMenuItem(Translate.fmt("lbl_copy"), null, (s, e) => CopySelectedUpdates());
             listMenu.Items.Add(listCopy);
             ToolStripMenuItem listExport = new ToolStripMenuItem(Translate.fmt("lbl_export_csv"), null, (s, e) => ExportCsv());
             listMenu.Items.Add(listExport);
-            listMenu.Opening += (s, e) => { listCopy.Enabled = updateView.SelectedItems.Count > 0; listExport.Enabled = updateView.Items.Count > 0; };
+            listMenu.Opening += (s, e) => { listDetails.Enabled = updateView.SelectedItems.Count > 0; listCopy.Enabled = updateView.SelectedItems.Count > 0; listExport.Enabled = updateView.Items.Count > 0; };
             updateView.ContextMenuStrip = listMenu;
+            updateView.ItemDoubleClicked += (s, item) => ShowDetails(item);
 
             // the gap above the log box works as a splitter to resize it
             panelList.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left && OnLogSplitter(e.Y)) mLogDragOffset = logBox.Top - e.Y; };
@@ -356,6 +361,8 @@ namespace wumgr
                 bUpdateList = false;
                 LoadList();
             }
+
+            ShowWaitingTime();
 
             if (checkChecks)
                 UpdateState();
@@ -1205,6 +1212,24 @@ namespace wumgr
 
         private TransferMeter mTransfer = new TransferMeter(); // bytes and speed of a download
 
+        // an operation without progress, like the search: since when, and its status text
+        private DateTime? mWaitingSince = null;
+        private string mWaitingText = "";
+
+        // "Checking for Updates... 0:15", updated by the timer
+        private void ShowWaitingTime()
+        {
+            if (mWaitingSince == null)
+                return;
+            if (!agent.IsBusy())
+            {
+                mWaitingSince = null;
+                return;
+            }
+            TimeSpan time = DateTime.Now - mWaitingSince.Value;
+            lblStatus.Text = mWaitingText + " " + (int)time.TotalMinutes + ":" + time.Seconds.ToString("00");
+        }
+
         void OnProgress(object sender, WuAgent.ProgressArgs args)
         {
             string Status = GetOpStr(agent.CurOperation());
@@ -1214,9 +1239,14 @@ namespace wumgr
                 progTotal.Style = ProgressBarStyle.Marquee;
                 progTotal.MarqueeAnimationSpeed = 30;
                 Status += "...";
+                // the timer adds how long it has been running, a search can take minutes without any progress
+                if (mWaitingSince == null || Status != mWaitingText)
+                    mWaitingSince = DateTime.Now;
+                mWaitingText = Status;
             }
             else
             {
+                mWaitingSince = null;
                 progTotal.Style = ProgressBarStyle.Continuous;
                 progTotal.MarqueeAnimationSpeed = 0;
 
@@ -1837,7 +1867,29 @@ namespace wumgr
                 return true;
             }
 
+            if (keyData == Keys.Enter && updateView.Focused && updateView.FocusedItem != null)
+            {
+                ShowDetails(updateView.FocusedItem);
+                return true;
+            }
+
+            // F5 searches, like refreshing in Explorer
+            if (keyData == Keys.F5)
+            {
+                if (btnSearch.Enabled)
+                    btnSearch.PerformClick();
+                return true;
+            }
+
             return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        private void ShowDetails(ListViewItem item)
+        {
+            if (item == null || !(item.Tag is MsUpdate))
+                return;
+            using (UpdateDetailsForm details = new UpdateDetailsForm(this, updateView, item))
+                details.ShowDialog(this);
         }
 
         private void CopySelectedUpdates()

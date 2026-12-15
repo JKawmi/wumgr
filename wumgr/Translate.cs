@@ -188,6 +188,9 @@ namespace wumgr
             mStrings.Add("lbl_csv_files", "CSV files");
             mStrings.Add("msg_export_done", "{0} updates exported to {1}");
             mStrings.Add("msg_export_failed", "Export failed: {0}");
+            mStrings.Add("lbl_details", "Update details");
+            mStrings.Add("lbl_details_menu", "Details");
+            mStrings.Add("lbl_more_info", "More information from Microsoft");
             mStrings.Add("lbl_copy", "Copy");
             mStrings.Add("lbl_copy_all", "Copy Log");
             mStrings.Add("lbl_group", "Group Updates");

@@ -321,8 +321,36 @@ namespace wumgr
             return true;
         }
 
+        private const int WM_LBUTTONDBLCLK = 0x0203;
+        private bool mInDoubleClick = false;
+
+        // a double click on a row, not on its checkbox
+        public event EventHandler<ListViewItem> ItemDoubleClicked;
+
+        // Windows' list toggles the checkbox of a row that is double clicked; here a double click on the row opens
+        // its details instead, so the checkbox only changes when it is clicked itself
+        protected override void OnItemCheck(ItemCheckEventArgs e)
+        {
+            if (mInDoubleClick)
+                e.NewValue = e.CurrentValue;
+            base.OnItemCheck(e);
+        }
+
         protected override void WndProc(ref Message m)
         {
+            if (m.Msg == WM_LBUTTONDBLCLK)
+            {
+                long lParam = m.LParam.ToInt64();
+                ListViewHitTestInfo hit = HitTest(new Point((short)(lParam & 0xFFFF), (short)((lParam >> 16) & 0xFFFF)));
+                if (hit.Item != null && hit.Location != ListViewHitTestLocations.StateImage)
+                {
+                    mInDoubleClick = true;
+                    try { base.WndProc(ref m); }
+                    finally { mInDoubleClick = false; }
+                    ItemDoubleClicked?.Invoke(this, hit.Item);
+                    return;
+                }
+            }
             if (m.Msg == WM_LBUTTONUP)
                 base.DefWndProc(ref m);
             if (!mHeaderBack.IsEmpty && ((m.Msg == WM_NOTIFY && DrawHeader(ref m)) || (m.Msg == WM_REFLECT + WM_NOTIFY && DrawGroup(ref m))))

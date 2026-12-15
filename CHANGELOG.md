@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [Unreleased]
+### Added
+- Update details: a double click on an update, Enter or Details in the right-click menu shows its category, KB number, date, size, state and Windows' description of it, with links to the KB article and Microsoft's page. A double click no longer ticks or unticks the update; a click on its checkbox does
+- F5 searches for updates
+- While searching, the status shows how long it has been running, e.g. "Checking for Updates... 0:15"
+
 ## [1.8] - 2026-12-15
 ### Added
 - Download progress shows how much is downloaded, the speed and about how long it still takes; installs show the percent (upstream issue 69)
